@@ -1,0 +1,18 @@
+
+1. Install anaconda [here](https://docs.anaconda.com/anaconda/install/)
+
+2. open the anaconda command prompt
+
+3. create a new environment
+
+    We'll use python 3.11 since pytorch is not yet compatible with newer versions. If we have compatibilit issues with older packages, we can switch to an older version.
+
+    ```
+    conda create -n cmpt340 python=3.11 
+    ```
+
+4. install required python packages
+
+    ```
+    pip install -r [path to requirements.txt]
+    ```
