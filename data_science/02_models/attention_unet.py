@@ -3,7 +3,7 @@ import torch
 '''
 In this file we implement the Attention U-Net model. 
 
-We copy the architecture from this kaggle project: https://discord.com/channels/1281004663147069473/1291291491091611678/1294820885655715871. 
+We copy the architecture from this kaggle project: https://www.kaggle.com/code/utkarshsaxenadn/breast-cancer-image-segmentation-attention-unet/notebook 
 
 The kaggle project implements the Attention U-Net model in TensorFlow. We have converted it to pytorch.
 
