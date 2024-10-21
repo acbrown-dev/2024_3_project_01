@@ -2,7 +2,7 @@
 This repository is a template for your CMPT 340 course project.
 Replace the title with your project title, and **add a snappy acronym that people remember (mnemonic)**.
 
-Add a 1-2 line summary of your project here.
+Our project involves developing and evaluating image segmentation techniques to accurately detect and segment cancerous regions, which could be adapted to detect lung cancer by applying similar segmentation models to medical imaging data. This approach helps in identifying and isolating areas of concern within lung scans.
 
 ## Important Links
 
