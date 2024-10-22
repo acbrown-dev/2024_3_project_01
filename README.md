@@ -61,12 +61,26 @@ repository
 Provide sufficient instructions to reproduce and install your project. 
 Provide _exact_ versions, test on CSIL or reference workstations.
 
-```bash
-git clone $THISREPO
-cd $THISREPO
-conda env create -f requirements.yml
-conda activate amazing
-```
+0. Clone this repo:
+
+	```
+	git clone git@github.com:sfu-cmpt340/2024_3_project_01.git 
+	cd 2024_3_project_01 
+	```
+
+1. Install [miniconda](https://docs.anaconda.com/miniconda/)
+
+2. Run the following:
+
+	```
+	conda env create -n biom -f requirements.yml 
+	```	
+
+4. To check all installed packages in conda:
+
+	```
+	conda list
+	```
 
 <a name="repro"></a>
 ## 3. Reproduction
