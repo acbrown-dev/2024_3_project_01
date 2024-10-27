@@ -110,9 +110,10 @@ class AttentionUNetFixed(nn.Module):
 
 
     def __init__(self, 
-                image_channels, 
+                image_channels,
                 image_height, 
                 image_width,
+                num_classes,
                 use_batch_normalization=True, 
                 **kwargs):
         
@@ -120,6 +121,7 @@ class AttentionUNetFixed(nn.Module):
         self.image_channels = image_channels
         self.image_width = image_width
         self.image_height = image_height
+        self.num_classes = num_classes
 
 
 
@@ -127,10 +129,10 @@ class AttentionUNetFixed(nn.Module):
         self.num_encoder_out_channels_start = 32
 
 
-        self.encoder1 = EncoderBlock(image_channels, self.num_encoder_out_channels_start, pooling=True)
+        self.encoder1 = EncoderBlock(image_channels, self.num_encoder_out_channels_start, pooling=True, dropout_rate=0.1)
         self.e2_out_channels = self.num_encoder_out_channels_start*2
 
-        self.encoder2 = EncoderBlock(self.num_encoder_out_channels_start,self.e2_out_channels, pooling=True)
+        self.encoder2 = EncoderBlock(self.num_encoder_out_channels_start,self.e2_out_channels, pooling=True,dropout_rate=0.1)
         self.e3_out_channels = self.e2_out_channels*2
         self.encoder3 = EncoderBlock(self.e2_out_channels, self.e3_out_channels, pooling=True)
         self.e4_out_channels = self.e3_out_channels*2
@@ -147,13 +149,20 @@ class AttentionUNetFixed(nn.Module):
         self.decoder2 = DecoderBlock(self.e4_out_channels, self.e3_out_channels, POOL_DOWNSCALE_FACTOR)
 
         self.attention_gate3 = AttentionGate(self.e3_out_channels, self.e2_out_channels, self.use_batch_normalization)
-        self.decoder3 = DecoderBlock(self.e3_out_channels, self.e2_out_channels, POOL_DOWNSCALE_FACTOR)
+        self.decoder3 = DecoderBlock(self.e3_out_channels, self.e2_out_channels, POOL_DOWNSCALE_FACTOR,dropout_rate=0.1)
 
         self.attention_gate4 = AttentionGate(self.e2_out_channels, self.num_encoder_out_channels_start, self.use_batch_normalization)
-        self.decoder4 = DecoderBlock(self.e2_out_channels, self.num_encoder_out_channels_start, POOL_DOWNSCALE_FACTOR)
+        self.decoder4 = DecoderBlock(self.e2_out_channels, self.num_encoder_out_channels_start, POOL_DOWNSCALE_FACTOR,dropout_rate=0.1)
 
-        self.output_conv = nn.Conv2d(self.num_encoder_out_channels_start, 1, kernel_size=1, stride=1, padding=0)
-        self.output_activation = nn.Sigmoid()
+        if num_classes == 2:
+            self.output_conv = nn.Conv2d(self.num_encoder_out_channels_start, 1, kernel_size=1, stride=1, padding=0)
+        else:
+            self.output_conv = nn.Conv2d(self.num_encoder_out_channels_start, num_classes, kernel_size=1, stride=1, padding=0)
+
+        if num_classes == 2:
+            self.output_activation = nn.Sigmoid()
+        else:
+            self.output_activation = nn.Softmax(dim=1)
 
     def forward(self, x):
         x, before_pooling1 = self.encoder1(x)
@@ -190,11 +199,11 @@ class AttentionUNetFixed(nn.Module):
 
 if __name__ == '__main__':
     # test the model
-    image_channels = 1
+    image_channels = 3
     image_height = 512
     image_width = 512
 
-    model = AttentionUNetFixed(image_channels, image_height, image_width)
+    model = AttentionUNetFixed(image_channels, image_height, image_width, num_classes=2)
     x = torch.randn(1, image_channels, image_height, image_width)
     y = model(x)
     print('Model test passed')
