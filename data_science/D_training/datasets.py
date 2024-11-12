@@ -1,6 +1,8 @@
 from torch.utils.data import DataLoader, Dataset
 import glob
 import numpy as np
+from torch.utils.data import random_split
+import torch
 
 class TumourSegmentationDataset(Dataset):
     def __init__(self, root_dir):
@@ -29,3 +31,10 @@ class TumourSegmentationDataset(Dataset):
         return image, mask, image_path
     
 
+def split_procedure(dataset, train_size=0.7, val_size=0.15, test_size=0.15, random_seed=42):
+    torch.manual_seed(random_seed)
+    train_size = int(train_size * len(dataset))
+    val_size = int(val_size * len(dataset))
+    test_size = len(dataset) - train_size - val_size
+    train_dataset, val_dataset, test_dataset = random_split(dataset, [train_size, val_size, test_size])
+    return train_dataset, val_dataset, test_dataset
