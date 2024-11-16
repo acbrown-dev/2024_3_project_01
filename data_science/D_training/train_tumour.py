@@ -91,7 +91,7 @@ class MeanIOU(CumulativeMetric):
     @property
     def value(self):
         if self.total_images == 0:
-            return 0
+            return torch.nan
         return self.total_iou / self.total_images
 
     def _update(self, output : torch.Tensor, mask : torch.Tensor):
