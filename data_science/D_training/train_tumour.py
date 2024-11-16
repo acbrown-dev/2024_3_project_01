@@ -246,7 +246,7 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Full
                 metrics.tpr.update(predicted, mask)
                 metrics.fpr.update(predicted, mask)
 
-                if not already_displayed and metrics.mean_iou.value < 0.3:
+                if not already_displayed and metrics.mean_iou.history[-1] < 0.3:
                     print(f'Bad IOU Example, IOU: {metrics.mean_iou.value}')
                     display_perf_visual(image, mask, predicted)
                     already_displayed = True
