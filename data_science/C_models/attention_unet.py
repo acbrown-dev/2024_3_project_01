@@ -160,8 +160,6 @@ class AttentionUNetFixed(nn.Module):
             self.output_conv = nn.Conv2d(self.num_encoder_out_channels_start, num_classes, kernel_size=1, stride=1, padding=0)
 
         if num_classes == 2:
-            self.output_activation = nn.Sigmoid()
-        else:
             self.output_activation = nn.Softmax(dim=1)
 
     def forward(self, x):
@@ -193,7 +191,9 @@ class AttentionUNetFixed(nn.Module):
         
         x = self.output_conv(x)
         
-        x = self.output_activation(x)
+        if self.num_classes != 2:
+            x = self.output_activation(x)
+
         
         return x
 

@@ -3,6 +3,7 @@ import glob
 import numpy as np
 from torch.utils.data import random_split
 import torch
+from torchvision import transforms
 
 class TumourSegmentationDataset(Dataset):
     def __init__(self, root_dir):
@@ -11,6 +12,9 @@ class TumourSegmentationDataset(Dataset):
         self.normal_image_paths = glob.glob(f'{root_dir}/normal/*.npz')
 
         self.all_image_paths = self.tumour_image_paths + self.normal_image_paths
+
+
+
 
     def __len__(self):
         return len(self.all_image_paths)
@@ -24,6 +28,7 @@ class TumourSegmentationDataset(Dataset):
 
         # Reshape the image and mask to be of shape (C, H, W)
         # image is currently of shape (H, W)
+
         image = np.expand_dims(image, axis=0)
         mask = np.expand_dims(mask, axis=0)
 
