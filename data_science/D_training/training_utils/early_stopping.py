@@ -1,0 +1,32 @@
+class EarlyStopping:
+    '''
+    Used to stop training early if the validation loss does not improve for a certain number of epochs.
+
+    Parameters:
+    patience (int): Number of epochs to wait before stopping if the validation loss does not improve.
+    delta (float): Minimum change in validation loss to be considered an improvement.
+    
+    Uasge:
+    early_stopping = EarlyStopping(patience=5, delta=0)
+    for epoch in range(num_epochs):
+        val_loss = get_val_loss_somehow()
+        ...
+        early_stopping(val_loss)
+    '''
+    def __init__(self, patience=5, delta=0):
+        self.patience = patience
+        self.delta = delta
+        self.counter = 0
+        self.best_score = None
+        self.early_stop = False
+
+    def __call__(self, val_loss):
+        if self.best_score is None:
+            self.best_score = val_loss
+        elif val_loss > self.best_score + self.delta:
+            self.counter += 1
+            if self.counter >= self.patience:
+                self.early_stop = True
+        else:
+            self.best_score = val_loss
+            self.counter = 0

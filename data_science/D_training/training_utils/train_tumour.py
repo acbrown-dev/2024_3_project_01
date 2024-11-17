@@ -4,6 +4,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
+from data_science.D_training.training_utils.epoch_metrics import EpochMetric
 
 '''
 Functions and classes to be used in training tumour segmentation models.
@@ -16,68 +17,7 @@ validate: Validation loop for a single epoch.
 Put those two functions in a loop to train a model. See simple_tumour_training.ipynb for an example.
 '''
 
-
-
-class EarlyStopping:
-    '''
-    Used to stop training early if the validation loss does not improve for a certain number of epochs.
-
-    Parameters:
-    patience (int): Number of epochs to wait before stopping if the validation loss does not improve.
-    delta (float): Minimum change in validation loss to be considered an improvement.
-    
-    Uasge:
-    early_stopping = EarlyStopping(patience=5, delta=0)
-    for epoch in range(num_epochs):
-        val_loss = get_val_loss_somehow()
-        ...
-        early_stopping(val_loss)
-    '''
-    def __init__(self, patience=5, delta=0):
-        self.patience = patience
-        self.delta = delta
-        self.counter = 0
-        self.best_score = None
-        self.early_stop = False
-
-    def __call__(self, val_loss):
-        if self.best_score is None:
-            self.best_score = val_loss
-        elif val_loss > self.best_score + self.delta:
-            self.counter += 1
-            if self.counter >= self.patience:
-                self.early_stop = True
-        else:
-            self.best_score = val_loss
-            self.counter = 0
-
-
-
-class CumulativeMetric(ABC):
-    '''
-    We have many metrics that we want to calculate over the course of training. This class ensures we use a common interface for all of them.
-    
-    '''
-    def __init__(self):
-        self.history = []
-
-    @property
-    @abstractmethod
-    def value(self):
-        pass
-
-    def update(self, *args, **kwargs):
-        self._update(*args, **kwargs)
-        self.history.append(self.value)
-
-    @abstractmethod
-    def _update(self, *args, **kwargs):
-        pass
-        
-
-
-
-class MeanIOU(CumulativeMetric):
+class MeanIOU(EpochMetric):
     '''
     Mean Intersection over Union (IOU) for segmentation. The IOU is the intersection of the predicted mask and the true mask divided by the union of the predicted mask and the true mask. The mean IOU is the average IOU over all images.
 
@@ -105,7 +45,7 @@ class MeanIOU(CumulativeMetric):
         self.total_images += 1
 
 
-class PixelAccuracy(CumulativeMetric):
+class PixelAccuracy(EpochMetric):
     '''
     The pixel accuracy is the proportion of pixels that are correctly classified.
     
@@ -124,7 +64,7 @@ class PixelAccuracy(CumulativeMetric):
         self.total_correct += (output == mask).sum().item()
         self.total_pixels += mask.nelement()
 
-class MeanLoss(CumulativeMetric):
+class MeanLoss(EpochMetric):
     
         def __init__(self):
             super().__init__()
@@ -139,7 +79,7 @@ class MeanLoss(CumulativeMetric):
             self.total_loss += loss.item()
             self.total_batches += 1
 
-class MedianLoss(CumulativeMetric):
+class MedianLoss(EpochMetric):
     '''
     Median loss over all batches.
     '''
@@ -155,7 +95,7 @@ class MedianLoss(CumulativeMetric):
         loss = loss.item()
         bisect.insort(self.losses, loss)
 
-class TPR(CumulativeMetric):
+class TPR(EpochMetric):
     '''
     TPR for detection of tumours. If an image contains a tumour, how often are any tumour pixels detected?
     
@@ -176,7 +116,7 @@ class TPR(CumulativeMetric):
             self.total_positive_images += 1
             self.true_positives += torch.any(output == 1).item()
 
-class FPR(CumulativeMetric):
+class FPR(EpochMetric):
     '''
     FPR for detection of tumours. If an image does not contain a tumour, how often are tumour pixels detected?
     '''
@@ -198,7 +138,7 @@ class FPR(CumulativeMetric):
 
 
 
-class FullMetricSummary:
+class EpochSummary:
     '''
     To be returned by the validate function. Contains all the metrics we want to track.
 
@@ -239,12 +179,12 @@ def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
     
     return running_loss
 
-def validate(model, val_loader, criterion, device, activation_func=None) -> FullMetricSummary:
+def validate(model, val_loader, criterion, device, activation_func=None) -> EpochSummary:
     '''
     Validation loop for a single epoch.
     '''
     model.eval()
-    metrics = FullMetricSummary()
+    metrics = EpochSummary()
     already_displayed = False
     with torch.no_grad():
         for images, masks, _ in val_loader:
