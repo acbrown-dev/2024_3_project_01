@@ -3,6 +3,7 @@ import torch
 from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
+import bisect
 
 '''
 Functions and classes to be used in training tumour segmentation models.
@@ -91,7 +92,7 @@ class MeanIOU(CumulativeMetric):
     @property
     def value(self):
         if self.total_images == 0:
-            return 0
+            return torch.nan
         return self.total_iou / self.total_images
 
     def _update(self, output : torch.Tensor, mask : torch.Tensor):
@@ -137,6 +138,22 @@ class MeanLoss(CumulativeMetric):
         def _update(self, loss : torch.Tensor):
             self.total_loss += loss.item()
             self.total_batches += 1
+
+class MedianLoss(CumulativeMetric):
+    '''
+    Median loss over all batches.
+    '''
+    def __init__(self):
+        super().__init__()
+        self.losses = []
+
+    @property
+    def value(self):
+        return self.losses[len(self.losses) // 2]
+
+    def _update(self, loss : torch.Tensor):
+        loss = loss.item()
+        bisect.insort(self.losses, loss)
 
 class TPR(CumulativeMetric):
     '''
@@ -192,6 +209,7 @@ class FullMetricSummary:
         self.mean_iou = MeanIOU()
         self.pixel_accuracy = PixelAccuracy()
         self.mean_loss = MeanLoss()
+        self.median_loss = MedianLoss()
         self.tpr = TPR()
         self.fpr = FPR()
 
@@ -245,11 +263,13 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Full
                 metrics.mean_loss.update(loss)
                 metrics.tpr.update(predicted, mask)
                 metrics.fpr.update(predicted, mask)
+                metrics.median_loss.update(loss)
 
-                if not already_displayed and metrics.mean_iou.value < 0.3:
+                if not already_displayed and metrics.mean_iou.history[-1] < 0.3:
                     print(f'Bad IOU Example, IOU: {metrics.mean_iou.value}')
                     display_perf_visual(image, mask, predicted)
                     already_displayed = True
+        
 
     return metrics
 
