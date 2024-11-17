@@ -18,6 +18,9 @@ class TumourSegmentationDataset(Dataset):
 
         self.all_image_paths = self.tumour_image_paths + self.normal_image_paths
 
+
+
+
     def __len__(self):
         return len(self.all_image_paths)
 
@@ -38,6 +41,7 @@ class TumourSegmentationDataset(Dataset):
         return image, mask, image_path
     
 
+<<<<<<< HEAD
 
 class CancerSegmentationDataset(Dataset):
     '''This dataset is for **cancer** segmentation.
@@ -84,6 +88,8 @@ class CancerSegmentationDataset(Dataset):
 
     
 
+=======
+>>>>>>> 17484f85f2093fa4d68ccaec93912de8ba44ecb0
 def split_procedure(dataset, train_size=0.7, val_size=0.15, test_size=0.15, random_seed=42):
     torch.manual_seed(random_seed)
     train_size = int(train_size * len(dataset))
