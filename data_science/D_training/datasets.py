@@ -47,6 +47,13 @@ class CancerSegmentationDataset(Dataset):
     
     For this one we distinguish between malignant and benign tumours. So we have 3 total pixel classes: malignant, benign, and normal.\
     '''
+
+    NORMAL_IDX = 0
+    BENIGN_IDX = 1
+    MALIGNANT_IDX = 2
+
+
+
     def __init__(self, root_dir):
         self.root_dir = root_dir
         self.malignant_image_paths = glob.glob(f'{root_dir}/malignant/*.npz')
@@ -76,11 +83,11 @@ class CancerSegmentationDataset(Dataset):
         new_mask = np.zeros((3, mask.shape[0], mask.shape[1]))
 
         if 'benign' in image_path:
-            new_mask[1] = mask
+            new_mask[CancerSegmentationDataset.BENIGN_IDX] = mask
         elif 'malignant' in image_path:
-            new_mask[2] = mask
+            new_mask[CancerSegmentationDataset.MALIGNANT_IDX] = mask
         #all 0s in the mask are normal pixels
-        new_mask[0] = (mask == 0).astype(self.dtype)
+        new_mask[CancerSegmentationDataset.NORMAL_IDX] = (mask == 0).astype(self.dtype)
 
         
 

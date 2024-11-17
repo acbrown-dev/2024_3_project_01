@@ -17,7 +17,17 @@ validate: Validation loop for a single epoch.
 Put those two functions in a loop to train a model. See simple_tumour_training.ipynb for an example.
 '''
 
-class MeanIOU(EpochMetric):
+
+class PredictionUpdatedMetric(EpochMetric, ABC):
+    def update(prediction, mask):
+        super()._update(prediction, mask)
+
+class SingleValueUpdatedMetric(EpochMetric, ABC):
+    def update(value):
+        super()._update(value)
+
+
+class MeanIOU(PredictionUpdatedMetric):
     '''
     Mean Intersection over Union (IOU) for segmentation. The IOU is the intersection of the predicted mask and the true mask divided by the union of the predicted mask and the true mask. The mean IOU is the average IOU over all images.
 
@@ -45,7 +55,7 @@ class MeanIOU(EpochMetric):
         self.total_images += 1
 
 
-class PixelAccuracy(EpochMetric):
+class PixelAccuracy(PredictionUpdatedMetric):
     '''
     The pixel accuracy is the proportion of pixels that are correctly classified.
     
@@ -64,7 +74,7 @@ class PixelAccuracy(EpochMetric):
         self.total_correct += (output == mask).sum().item()
         self.total_pixels += mask.nelement()
 
-class MeanLoss(EpochMetric):
+class MeanLoss(SingleValueUpdatedMetric):
     
         def __init__(self):
             super().__init__()
@@ -79,7 +89,7 @@ class MeanLoss(EpochMetric):
             self.total_loss += loss.item()
             self.total_batches += 1
 
-class MedianLoss(EpochMetric):
+class MedianLoss(SingleValueUpdatedMetric):
     '''
     Median loss over all batches.
     '''
@@ -95,7 +105,7 @@ class MedianLoss(EpochMetric):
         loss = loss.item()
         bisect.insort(self.losses, loss)
 
-class TPR(EpochMetric):
+class TPR(PredictionUpdatedMetric):
     '''
     TPR for detection of tumours. If an image contains a tumour, how often are any tumour pixels detected?
     
@@ -116,7 +126,7 @@ class TPR(EpochMetric):
             self.total_positive_images += 1
             self.true_positives += torch.any(output == 1).item()
 
-class FPR(EpochMetric):
+class FPR(PredictionUpdatedMetric):
     '''
     FPR for detection of tumours. If an image does not contain a tumour, how often are tumour pixels detected?
     '''
@@ -145,13 +155,22 @@ class EpochSummary:
     I just wanted this so that we didn't have to unpack a bunch of variables from validate, and so that we could have autocomplete in other files.
     '''
     def __init__(self):
-        super().__init__()
         self.mean_iou = MeanIOU()
         self.pixel_accuracy = PixelAccuracy()
         self.mean_loss = MeanLoss()
         self.median_loss = MedianLoss()
         self.tpr = TPR()
         self.fpr = FPR()
+
+    def update(self, output : torch.Tensor, mask : torch.Tensor, loss : torch.Tensor):
+        self._update_from_prediction(output, mask)
+        self.mean_loss.update(loss)
+        self.median_loss.update(loss)
+
+    def _update_from_prediction(self, output : torch.Tensor, mask : torch.Tensor):
+        for metric in self.__dict__.values():
+            if isinstance(metric, PredictionUpdatedMetric):
+                metric.update(output, mask)
 
 
 
@@ -198,12 +217,7 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Epoc
             predicted = (activation_func(outputs) > 0.5).float() 
     
             for image, mask, predicted in zip(images, masks, predicted):
-                metrics.mean_iou.update(predicted, mask)
-                metrics.pixel_accuracy.update(predicted, mask)
-                metrics.mean_loss.update(loss)
-                metrics.tpr.update(predicted, mask)
-                metrics.fpr.update(predicted, mask)
-                metrics.median_loss.update(loss)
+                metrics.update(predicted, mask, loss)
 
                 if not already_displayed and metrics.mean_iou.history[-1] < 0.3:
                     print(f'Bad IOU Example, IOU: {metrics.mean_iou.value}')
@@ -225,7 +239,7 @@ def iou_score(output, mask):
     union = output.sum() + mask.sum() - intersection
     return (intersection + 1e-6) / (union + 1e-6)
 
-def pixel_accuracy(outputs, masks, activation_func=None, threshold=0.5):
+def pixel_accuracy(outputs, masks):
     '''
     Calculate the pixel accuracy for a batch of images.
     '''
