@@ -19,11 +19,11 @@ Put those two functions in a loop to train a model. See simple_tumour_training.i
 
 
 class PredictionUpdatedMetric(EpochMetric, ABC):
-    def update(prediction, mask):
+    def _update(self,prediction, mask):
         super()._update(prediction, mask)
 
 class SingleValueUpdatedMetric(EpochMetric, ABC):
-    def update(value):
+    def _update(self,value):
         super()._update(value)
 
 

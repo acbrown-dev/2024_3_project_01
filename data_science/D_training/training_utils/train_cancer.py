@@ -41,6 +41,8 @@ def create_multiclass_metric(metric_class : PredictionUpdatedMetric, class_idx, 
 
     return MulticlassMetric
 
+# These could all be calculated from a confusion matrix. Would simplify things to have a single metric (ConfusionMatrixTable) that can calculate all of these.
+
 BenignMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerSegmentationDataset.BENIGN_IDX, 3)
 MalignantMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerSegmentationDataset.MALIGNANT_IDX, 3)
 
@@ -97,6 +99,8 @@ def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
 
         # Forward pass
         outputs = model(images)
+        # for some reason the model is outputting a tensor of shape (B, 1, C,  H, W) instead of (B,C, H, W)
+        # outputs = torch.squeeze(outputs, dim=1)
         loss = criterion(outputs, masks)
         loss.backward()
         optimizer.step()
@@ -105,7 +109,7 @@ def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
     
     return running_loss
 
-def validate(model, val_loader, criterion, device, activation_func=None) -> CancerEpochSummary:
+def validate(model, val_loader, criterion, device) -> CancerEpochSummary:
     '''
     Validation loop for a single epoch.
     '''
@@ -119,15 +123,20 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Canc
             images, masks = images.to(device), masks.to(device)
 
             outputs = model(images)
+            # outputs = torch.squeeze(outputs, dim=1)
             loss = criterion(outputs, masks)
 
-            predicted = torch.argmax(outputs, dim=1)
-            arg_maxed_mask = torch.argmax(masks, dim=1)
+            predicted = torch.argmax(outputs, 1)
+            arg_maxed_masks = torch.argmax(masks, 1)
     
-            for image, mask, predicted in zip(images, masks, predicted):
-                metrics.update(predicted, arg_maxed_mask, loss)
-                if not already_displayed and metrics.mean_iou.history[-1] < 0.3:
-                    print(f'Bad IOU Example, IOU: {metrics.mean_iou.value}')
+            for image, mask, predicted in zip(images, arg_maxed_masks, predicted):
+                metrics.update(predicted, mask, loss)
+                if not already_displayed and metrics.benign_mean_iou.history[-1] < 0.3:
+                    print(f'Bad Benign IOU Example, IOU: {metrics.benign_mean_iou.value}')
+                    display_perf_visual(image, mask, predicted)
+                    already_displayed = True
+                if not already_displayed and metrics.benign_mean_iou.history[-1] < 0.3:
+                    print(f'Bad Malignant IOU Example, IOU: {metrics.malignant_mean_iou.value}')
                     display_perf_visual(image, mask, predicted)
                     already_displayed = True
         
@@ -135,21 +144,42 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Canc
     return metrics
 
 
-def display_perf_visual(image, mask, pred):
+def display_perf_visual(image : torch.Tensor, argmaxed_mask : torch.Tensor, pred : torch.Tensor):
     '''
     Convenince function for plotting an image, mask, and prediction inline. Useful for debugging and in notebooks. Untested outside of notebooks.
     
     '''
+    cmap = 'tab20'
+    image= image.cpu().numpy().squeeze()
+    argmaxed_mask = argmaxed_mask.cpu().numpy()
+    pred = pred.cpu().numpy()
     fig, axs = plt.subplots(1, 3, figsize=(20, 20))
 
-    axs[ 0].imshow(image.cpu().squeeze())
+    axs[ 0].imshow(image)
     axs[ 0].set_title('Image')
-    axs[ 1].imshow(mask.cpu().squeeze())
+    axs[ 1].imshow(argmaxed_mask,cmap=cmap)
     axs[ 1].set_title('Mask')
-    axs[ 2].imshow(pred.cpu().squeeze())
+    axs[ 2].imshow(pred, cmap=cmap)
     axs[ 2].set_title('Output')
     
     plt.show()
+
+def display_continuous_perf_visual(image : torch.Tensor, mask : torch.Tensor, output : torch.Tensor):
+    image= image.cpu().numpy().squeeze()
+    #output is a tensor of shape (1, C, H, W) where C are probabilities for each class. Multiply by 255 to get pixel value color corresponding to probability mix
+    mask = mask.cpu().numpy().swapaxes(0,2) * 255
+    output = output.cpu().numpy().swapaxes(0,2) * 255
+    fig, axs = plt.subplots(1, 3, figsize=(20, 20))
+
+    axs[ 0].imshow(image)
+    axs[ 0].set_title('Image')
+    axs[ 1].imshow(mask)
+    axs[ 1].set_title('Mask')
+    axs[ 2].imshow(output)
+    axs[ 2].set_title('Output')
+    
+    plt.show()
+
 
 
 

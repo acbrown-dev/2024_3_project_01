@@ -80,6 +80,7 @@ class CancerSegmentationDataset(Dataset):
         mask = npz_file['mask']
         mask = (mask > 0).astype(self.dtype)
 
+        
         new_mask = np.zeros((3, mask.shape[0], mask.shape[1]))
 
         if 'benign' in image_path:
@@ -88,6 +89,10 @@ class CancerSegmentationDataset(Dataset):
             new_mask[CancerSegmentationDataset.MALIGNANT_IDX] = mask
         #all 0s in the mask are normal pixels
         new_mask[CancerSegmentationDataset.NORMAL_IDX] = (mask == 0).astype(self.dtype)
+       
+        image = np.expand_dims(image, axis=0)
+
+        return image, new_mask, image_path
 
         
 
