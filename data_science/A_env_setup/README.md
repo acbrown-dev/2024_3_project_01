@@ -11,10 +11,21 @@
     conda create -n cmpt340 python=3.11 
     ```
 
-4. install required python packages and our repository
+4. Install our repo as a module
+
 
     Navigate to the folder containing setup.py (data_science/) and run the following line in the anaconda prompt
 
     ```
     pip install -e .
     ```
+
+
+5. install required python packages and our repository
+
+
+     Navigate to this folder
+
+     ```
+     pip install -r requirements.txt
+     ```
