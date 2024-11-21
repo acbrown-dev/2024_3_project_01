@@ -1,5 +1,5 @@
 import optuna
-from data_science.D_training.train_tumour import train, validate, EarlyStopping
+from data_science.D_training.training_utils.train_tumour import train, validate, EarlyStopping
 from data_science.C_models.tumour_segmentation_models import FPNTumourSegmentation, UNETTumourSegmentation, MYUNETTumourSegmentation
 from data_science.D_training.datasets import TumourSegmentationDataset, split_procedure
 from tqdm import tqdm
@@ -24,7 +24,7 @@ def tune_learning_rate_objective(trial : optuna.Trial, model, train_loader, val_
         optimizer = optim.Adam(model.parameters(), lr=learning_rate)
         mlflow.log_param("optimizer", optimizer.__class__.__name__)
 
-
+        
 
         early_stopping = EarlyStopping(patience=12,delta=0)
         best_val_loss = float('inf')
