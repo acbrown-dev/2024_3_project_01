@@ -4,7 +4,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
-from data_science.D_training.training_utils.epoch_metrics import EpochMetric
+from data_science.D_training.training_utils.epoch_metric import EpochMetric
 
 '''
 Functions and classes to be used in training tumour segmentation models.
@@ -54,6 +54,9 @@ class MeanIOU(PredictionUpdatedMetric):
         self.total_iou += iou
         self.total_images += 1
 
+    def is_better_than(self, other_metric):
+        return self.value > other_metric.value
+
 
 class PixelAccuracy(PredictionUpdatedMetric):
     '''
@@ -74,6 +77,9 @@ class PixelAccuracy(PredictionUpdatedMetric):
         self.total_correct += (output == mask).sum().item()
         self.total_pixels += mask.nelement()
 
+    def is_better_than(self, other_metric):
+        return self.value > other_metric.value
+    
 class MeanLoss(SingleValueUpdatedMetric):
     
         def __init__(self):
@@ -88,6 +94,9 @@ class MeanLoss(SingleValueUpdatedMetric):
         def _update(self, loss : torch.Tensor):
             self.total_loss += loss.item()
             self.total_batches += 1
+
+        def is_better_than(self, other_metric):
+            return self.value < other_metric.value
 
 class MedianLoss(SingleValueUpdatedMetric):
     '''
@@ -104,6 +113,9 @@ class MedianLoss(SingleValueUpdatedMetric):
     def _update(self, loss : torch.Tensor):
         loss = loss.item()
         bisect.insort(self.losses, loss)
+
+    def is_better_than(self, other_metric):
+        return self.value < other_metric.value
 
 class TPR(PredictionUpdatedMetric):
     '''
@@ -126,6 +138,9 @@ class TPR(PredictionUpdatedMetric):
             self.total_positive_images += 1
             self.true_positives += torch.any(output == 1).item()
 
+    def is_better_than(self, other_metric):
+        return self.value > other_metric.value
+
 class FPR(PredictionUpdatedMetric):
     '''
     FPR for detection of tumours. If an image does not contain a tumour, how often are tumour pixels detected?
@@ -145,6 +160,9 @@ class FPR(PredictionUpdatedMetric):
         if not torch.any(mask == 1):
             self.total_negative_images += 1
             self.false_positives += torch.any(output == 1).item()
+
+    def is_better_than(self, other_metric):
+        return self.value < other_metric.value
 
 
 

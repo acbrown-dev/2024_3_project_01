@@ -22,3 +22,6 @@ class EpochMetric(ABC):
     def _update(self, *args, **kwargs):
         pass
         
+    @abstractmethod
+    def is_better_than(self, other_metric):
+        pass

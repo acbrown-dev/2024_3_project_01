@@ -7,9 +7,9 @@ MODELS_OF_INTEREST = []
 #consider making more parameters configurable. For a consistent intialization interface I am defining all the parameters here.
 
 class FPNTumourSegmentation(smp.FPN):
-    def __init__(self):
+    def __init__(self, encoder_name="resnet152"):
         super().__init__(
-            encoder_name="resnet18",
+            encoder_name=encoder_name,
             in_channels=1,
             encoder_depth=5, # this affects expected input spatial dimensions, dont change
             classes=1, # binary classification. If we wanna do malignant vs benign vs normal change this to 3
@@ -21,9 +21,9 @@ MODELS_OF_INTEREST.append(FPNTumourSegmentation)
 
 
 class UNETTumourSegmentation(smp.Unet):
-    def __init__(self):
+    def __init__(self,encoder_name="resnet152"):
         super().__init__(
-            encoder_name="resnet18",
+            encoder_name="resnet152",
             in_channels=1,
             encoder_depth=5, # this affects expected input spatial dimensions, dont change
             classes=1, # binary classification. If we wanna do malignant vs benign vs normal change this to 3
