@@ -4,7 +4,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
-from data_science.D_training.training_utils.epoch_metrics import EpochMetric
+from data_science.D_training.training_utils.epoch_metric import EpochMetric
 from data_science.D_training.training_utils.train_tumour import MeanIOU, PixelAccuracy, MeanLoss, MedianLoss, TPR, FPR, SingleValueUpdatedMetric, PredictionUpdatedMetric
 from data_science.D_training.datasets import CancerSegmentationDataset
 from typing import Type
@@ -38,6 +38,7 @@ def create_multiclass_metric(metric_class : PredictionUpdatedMetric, class_idx, 
             prediction_equals_class_of_interest = (prediction == self.class_idx).float()
             mask = (mask == self.class_idx).float()
             super()._update(prediction_equals_class_of_interest, mask)
+
 
     return MulticlassMetric
 
@@ -81,7 +82,31 @@ class CancerEpochSummary:
         for metric in self.__dict__.values():
             if isinstance(metric, PredictionUpdatedMetric):
                 metric.update(prediction, mask)
-        
+    
+    def __str__(self):
+        return f'''
+                Benign Mean IOU: {self.benign_mean_iou.value:.3f}\n
+                Malignant Mean IOU: {self.malignant_mean_iou.value:.3f}\n
+                Benign TPR: {self.benign_tpr.value:.3f}\n
+                Malignant TPR: {self.malignant_tpr.value:.3f}\n
+                Benign FPR: {self.benign_fpr.value:.3f}\n
+                Malignant FPR: {self.malignant_fpr.value:.3f}\n
+                Pixel Accuracy: {self.pixel_accuracy.value:.3f}\n
+                Mean Loss: {self.mean_loss.value:.3f}\n
+                Median Loss: {self.median_loss.value:.3f}
+                '''
+    
+    def __repr__(self):
+        return self.__str__()
+    
+    def as_dict(self):
+        return {k: v.value for k, v in self.__dict__.items() if isinstance(v, EpochMetric)}
+    
+    def __iter__(self):
+        return iter([v for v in self.__dict__.values() if isinstance(v, EpochMetric)])
+    
+    
+
 
 #gpt generated
 def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:

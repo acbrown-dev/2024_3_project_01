@@ -12,7 +12,7 @@ class FPNModel(smp.FPN):
             activation=None
         )
         self.out_channels = 3
-        self.activation = nn.Softmax(dim=1)
+        self.activation = nn.Softmax(dim=1) # smp doesn't specify dimension for softmax. Pytorch used to default to dim=1, but now requires it to be specified. So we set activation to None above and add the softmax layer here.
 
     def forward(self, x):
         output =  super().forward(x)
