@@ -4,7 +4,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
-from data_science.D_training.training_utils.epoch_metric import EpochMetric
+from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
 from data_science.D_training.training_utils.train_tumour import MeanIOU, PixelAccuracy, MeanLoss, MedianLoss, TPR, FPR, SingleValueUpdatedMetric, PredictionUpdatedMetric
 from data_science.D_training.dataset_classes.breast_ultrasound_images_dataset import CancerMaskChannels
 from typing import Type
@@ -54,7 +54,10 @@ BenignFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.BENIGN,
 MalignantFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.MALIGNANT, 3)
 
 
-class CancerEpochSummary:
+
+
+
+class CancerEpochSummary(EpochSummary):
     '''
     To be returned by the validate function. Contains all the metrics we want to track.
 

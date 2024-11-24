@@ -24,6 +24,7 @@ class BreastUltrasoundImagesPreprocessor(Preprocessor):
         resize_transform = torchvision.transforms.Resize((256,256))
         image,mask = resize_transform(image),resize_transform(mask)
         image = image.float() / 255.0
+        mask = mask.clip(0,1)
         return image.float(), mask.float()
 
     def _eliminate_extra_channels(self, image : torch.Tensor):
@@ -69,9 +70,9 @@ class BreastUltrasoundImagesPreprocessorForCancerSegmentation(BreastUltrasoundIm
         new_mask = torch.zeros((3, mask.shape[1], mask.shape[2]))
 
         if channel_idx != CancerMaskChannels.NORMAL:
-            new_mask[channel_idx] = mask #doesn't actually matter if this runs when mask is normal, just being explicit
+            new_mask[channel_idx] = mask.clip(0,1) #doesn't actually matter if this runs when mask is normal, just being explicit
 
-        new_mask[CancerMaskChannels.NORMAL] = (mask == 0).float()
+        new_mask[CancerMaskChannels.NORMAL] = (mask == 0)
         return new_mask
 
 
@@ -118,7 +119,6 @@ if __name__ == "__main__":
     plt.imshow(dataset.get_numpy_image(0))
     plt.show()
     cancer_dataset = CancerBUIDataset(
-        r"./data_science\D_training\datasets\breast_cancer_data\original",
-        cache_dir=r"./data_science\D_training\datasets\breast_cancer_data\tumour_preprocess_cache")
+        r"./data_science\D_training\datasets\breast_cancer_data\original")
     plt.imshow(cancer_dataset.get_numpy_mask(0))
     plt.show()

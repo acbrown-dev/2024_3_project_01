@@ -4,7 +4,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
-from data_science.D_training.training_utils.epoch_metric import EpochMetric
+from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
 
 '''
 Functions and classes to be used in training tumour segmentation models.
@@ -166,7 +166,7 @@ class FPR(PredictionUpdatedMetric):
 
 
 
-class EpochSummary:
+class TumourEpochSummary(EpochSummary):
     '''
     To be returned by the validate function. Contains all the metrics we want to track.
 
@@ -190,7 +190,24 @@ class EpochSummary:
             if isinstance(metric, PredictionUpdatedMetric):
                 metric.update(output, mask)
 
-
+    def __str__(self):
+        return f'''
+            Mean IOU: {self.mean_iou.value:.3f}\n
+            Pixel Accuracy: {self.pixel_accuracy.value:.3f}\n
+            Mean Loss: {self.mean_loss.value:.3f}\n
+            Median Loss: {self.median_loss.value:.3f}\n
+            TPR: {self.tpr.value:.3f}\n
+            FPR: {self.fpr.value:.3f}'''
+    
+    def __repr__(self):
+        return self.__str__()
+    
+    def as_dict(self):
+        return {k: v.value for k, v in self.__dict__.items() if isinstance(v, EpochMetric)}
+    
+    def __iter__(self):
+        return iter([v for v in self.__dict__.values() if isinstance(v, EpochMetric)])
+    
 
 #gpt generated
 def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
@@ -216,12 +233,12 @@ def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
     
     return running_loss
 
-def validate(model, val_loader, criterion, device, activation_func=None) -> EpochSummary:
+def validate(model, val_loader, criterion, device, activation_func=None) -> TumourEpochSummary:
     '''
     Validation loop for a single epoch.
     '''
     model.eval()
-    metrics = EpochSummary()
+    metrics = TumourEpochSummary()
     already_displayed = False
     with torch.no_grad():
         for images, masks, _ in val_loader:
@@ -231,8 +248,10 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Epoc
 
             outputs = model(images)
             loss = criterion(outputs, masks)
-
-            predicted = (activation_func(outputs) > 0.5).float() 
+            if activation_func is not None:
+                predicted = (activation_func(outputs) > 0.5).float()
+            else:#sigmoid in model already
+                predicted = (outputs > 0.5).float()
     
             for image, mask, predicted in zip(images, masks, predicted):
                 metrics.update(predicted, mask, loss)
