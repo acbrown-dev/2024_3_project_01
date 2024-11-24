@@ -4,9 +4,9 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
-from data_science.D_training.training_utils.epoch_metric import EpochMetric
+from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
 from data_science.D_training.training_utils.train_tumour import MeanIOU, PixelAccuracy, MeanLoss, MedianLoss, TPR, FPR, SingleValueUpdatedMetric, PredictionUpdatedMetric
-from data_science.D_training.datasets import CancerSegmentationDataset
+from data_science.B_datasets.breast_ultrasound_images_dataset import CancerMaskChannels
 from typing import Type
 
 '''
@@ -44,17 +44,20 @@ def create_multiclass_metric(metric_class : PredictionUpdatedMetric, class_idx, 
 
 # These could all be calculated from a confusion matrix. Would simplify things to have a single metric (ConfusionMatrixTable) that can calculate all of these.
 
-BenignMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerSegmentationDataset.BENIGN_IDX, 3)
-MalignantMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerSegmentationDataset.MALIGNANT_IDX, 3)
+BenignMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.BENIGN, 3)
+MalignantMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.MALIGNANT, 3)
 
-BenignTPR : Type[TPR] = create_multiclass_metric(TPR, CancerSegmentationDataset.BENIGN_IDX, 3)
-MalignantTPR : Type[TPR] = create_multiclass_metric(TPR, CancerSegmentationDataset.MALIGNANT_IDX, 3)
+BenignTPR : Type[TPR] = create_multiclass_metric(TPR, CancerMaskChannels.BENIGN, 3)
+MalignantTPR : Type[TPR] = create_multiclass_metric(TPR, CancerMaskChannels.MALIGNANT, 3)
 
-BenignFPR : Type[FPR] = create_multiclass_metric(FPR, CancerSegmentationDataset.BENIGN_IDX, 3)
-MalignantFPR : Type[FPR] = create_multiclass_metric(FPR, CancerSegmentationDataset.MALIGNANT_IDX, 3)
+BenignFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.BENIGN, 3)
+MalignantFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.MALIGNANT, 3)
 
 
-class CancerEpochSummary:
+
+
+
+class CancerEpochSummary(EpochSummary):
     '''
     To be returned by the validate function. Contains all the metrics we want to track.
 
