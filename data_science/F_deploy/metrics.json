@@ -1,8 +1,0 @@
-#filler info replace with updatable later
-{
-    "accuracy": "95.8%",
-    "processing_time": "0.24s",
-    "iou_score": "0.89",
-    "total_images": 1000,
-    "validation_set_size": 200
-}
