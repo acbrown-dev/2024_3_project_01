@@ -6,7 +6,7 @@ import torch
 import torchvision
 from abc import ABC, abstractmethod
 import os
-from data_science.D_training.dataset_classes.preprocessing_dataset_with_caching import Preprocessor, PreprocessingDatasetWithCaching
+from data_science.B_datasets.preprocessing_dataset_with_caching import Preprocessor, PreprocessingDatasetWithCaching
 
 class CancerMaskChannels:
     NORMAL = 0

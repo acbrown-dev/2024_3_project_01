@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 import bisect
 from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
 from data_science.D_training.training_utils.train_tumour import MeanIOU, PixelAccuracy, MeanLoss, MedianLoss, TPR, FPR, SingleValueUpdatedMetric, PredictionUpdatedMetric
-from data_science.D_training.dataset_classes.breast_ultrasound_images_dataset import CancerMaskChannels
+from data_science.B_datasets.breast_ultrasound_images_dataset import CancerMaskChannels
 from typing import Type
 
 '''
