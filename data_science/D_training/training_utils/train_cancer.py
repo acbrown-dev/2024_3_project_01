@@ -195,8 +195,8 @@ def display_perf_visual(image : torch.Tensor, argmaxed_mask : torch.Tensor, pred
 def display_continuous_perf_visual(image : torch.Tensor, mask : torch.Tensor, output : torch.Tensor):
     image= image.cpu().numpy().squeeze()
     #output is a tensor of shape (1, C, H, W) where C are probabilities for each class. Multiply by 255 to get pixel value color corresponding to probability mix
-    mask = mask.cpu().numpy().swapaxes(0,2).swapaxes(0,1) * 255
-    output = output.cpu().numpy().swapaxes(0,2).swapaxes(0,1) * 255
+    mask = mask.cpu().numpy().swapaxes(0,2).swapaxes(0,1) 
+    output = output.cpu().numpy().swapaxes(0,2).swapaxes(0,1) 
     print(mask.shape)
     print(output.shape)
     fig, axs = plt.subplots(1, 3, figsize=(20, 20))
