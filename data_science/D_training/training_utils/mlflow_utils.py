@@ -16,6 +16,10 @@ def mlflow_log_metrics(metrics,step):
     for key, value in metrics.items():
         mlflow.log_metric(key, value,step=step)
 
+def mlflow_log_best_metrics(best_metrics: dict):
+    for key, value in best_metrics.items():
+        mlflow.log_metric(f'best_{key}', value, timestamp=0)
+
 
 
 def any_metrics_improved(best_metrics: EpochSummary, current_metrics: EpochSummary) -> tuple[bool, EpochSummary]:
