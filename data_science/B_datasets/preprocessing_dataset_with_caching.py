@@ -6,7 +6,7 @@ import torch
 import torchvision.transforms.v2 as transforms
 from abc import ABC, abstractmethod
 import os
-
+from data_science.D_training.training_utils.random_functional_transforms import ComposeRandomFunctionalTransformsCreator
 
 class Preprocessor(ABC):
     '''This class is for preprocessing the data. The idea is that each dataset will have a preprocessor that transforms the data into the format that the models expect. Optionally, save
@@ -27,31 +27,48 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
     '''
     def __init__(self, root_dir : str, preprocessor : Preprocessor, cache_dir=None):
         self.root_dir = root_dir
-        self.transform : transforms.Transform = None
+        self._transform : transforms.Transform = None
         self.cache_dir = cache_dir
         self.preprocessor = preprocessor
+        self.random_transform_creator : ComposeRandomFunctionalTransformsCreator = None
 
 
     def __getitem__(self, idx) -> tuple[torch.Tensor, torch.Tensor, object]:
         #image_and_mask_location is left general in case different datasets have different ways of storing the image and mask location
         image_path, mask_location = self._get_image_and_mask_location(idx)
-        image, mask = self.preprocessor.preprocess(image_path, mask_location)
         if self.cache_dir is not None:
             if not os.path.exists(self.cache_dir):
                 os.makedirs(self.cache_dir)
             cache_path = f'{self.cache_dir}/{idx}.pt'
             if not os.path.exists(cache_path):
+                image, mask = self.preprocessor.preprocess(image_path, mask_location)
                 torch.save((image, mask), cache_path)
             else:
                 image, mask = torch.load(cache_path,weights_only=True)
-        if self.transform is not None:
-            image, mask = self.transform(image, mask)
+        else:
+            image, mask = self.preprocessor.preprocess(image_path, mask_location)
+        if self.random_transform_creator is not None:
+            #concatenate the image and mask so that the same random transform is applied to both
+            transform = self.random_transform_creator.create_transform()
+            image = transform(image)
+            mask = transform(mask)
+            mask = self.fix_multi_channel_mask(mask)
         return image, mask, image_path
+    
+    def fix_multi_channel_mask(self, mask):
+        '''Rotation transform can leave mask with pixels with 0's for all channels. Background pixels should have 1 for the first channel and 0 for the rest. This function fixes that.'''
+        if mask.shape[0] == 1:
+            return mask
+        #for pixels that are 0 in all channels, set the first channel to 1
+        mask = mask.clone()
+        mask[0] += (mask.sum(dim=0) == 0).float()
+        return mask
+
     
     @abstractmethod
     def _get_image_and_mask_location(self, idx):
         pass
 
     def clear_cache(self):
-        for f in glob.glob(f'{self.cache_dir}/*'):
+        for f in glob.glob(f'{self.cache_dir}/*.pt'):
             os.remove(f)
