@@ -5,6 +5,16 @@ import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
 from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
+import importlib
+import torch.nn as nn
+import torch.optim as optim
+from data_science.D_training.training_utils.splitting_procedure import split_dataset
+from dataclasses import dataclass, asdict
+import importlib
+import mlflow
+from data_science.D_training.training_utils.mlflow_utils import mlflow_log_run_params, mlflow_log_metrics, mlflow_log_best_metrics, any_metrics_improved, save_model
+from data_science.D_training.training_utils.random_functional_transforms import ComposeRandomFunctionalTransformsCreator, RandomHorizontalFlipCreator, RandomVerticalFlipCreator, RandomRotationCreator
+
 
 '''
 Functions and classes to be used in training tumour segmentation models.
@@ -264,6 +274,9 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Tumo
 
     return metrics
 
+
+
+
 def iou_score(output, mask):
     '''
     Intersection over Union (IOU) for a single image. See: https://en.wikipedia.org/wiki/Jaccard_index
@@ -299,4 +312,80 @@ def display_perf_visual(image, mask, pred):
     plt.show()
 
 
+
+@dataclass
+class RunParams:
+    model_class: str
+    encoder_name: str
+    loss_weights: list[float]
+    learning_rate: float
+    num_epochs: int
+    transforms : list[str] #list 
+
+_example_run_param_json = {
+    "model_class": "data_science.D_training.models.unet.UNet",
+    "encoder_name": "resnet152",
+    "loss_weights": [1],
+    "learning_rate": 1e-4,
+    "num_epochs": 30,
+    "transforms": ["RandomHorizontalFlip", "RandomVerticalFlip", "RandomRotation"]
+}
+
+
+TRANSFORM_MAPPING = {
+    'RandomHorizontalFlip': RandomHorizontalFlipCreator(0.5),
+    'RandomVerticalFlip': RandomVerticalFlipCreator(0.5),
+    'RandomRotation': RandomRotationCreator(30)
+}
+
+
+def mlflow_training_run(run_params: RunParams, dataset):
+
+    train_subset, val_subset, test_subset = split_dataset(dataset)
+
+    train_loader = torch.utils.data.DataLoader(train_subset, batch_size=4, shuffle=True)
+    val_loader = torch.utils.data.DataLoader(val_subset, batch_size=4, shuffle=True)
+
+    mlflow.set_tracking_uri('./mlruns')
+    mlflow.set_experiment('Tumour Segmentation')
+
+    # replace with the model you want to train
+    model_module = importlib.import_module(".".join(run_params.model_class.split(".")[:-1]))
+    model_class = getattr(model_module, run_params.model_class.split(".")[-1])
+    model = model_class(encoder_name=run_params.encoder_name, classes=3).cuda()
+
+    criterion = nn.BCEWithLogitsLoss(weight=torch.tensor(run_params.loss_weights).cuda())
+
+    device = 'cuda'
+    optimizer = optim.Adam(model.parameters(), lr=run_params.learning_rate) # suggest 1e-5 for fpn, 1e-4 for unet
+
+    num_epochs = run_params.num_epochs
+
+    best_metrics = None
+
+    if len(run_params.transforms) > 0:
+        transform_creator = ComposeRandomFunctionalTransformsCreator(
+            transform_creators=[TRANSFORM_MAPPING[transform] for transform in run_params.transforms]
+        )
+
+    random_transform_creator = transform_creator
+    dataset.random_transform_creator = random_transform_creator
+    # dataset.random_transform_creator = None
+
+    with mlflow.start_run():
+        mlflow_log_run_params(asdict(run_params))
+        for epoch in range(num_epochs):
+            train_loss = train(model, train_loader, criterion, optimizer, device)
+            validation_metrics = validate(model, val_loader, criterion, device)
+            mlflow_log_metrics({'train_loss': train_loss.value}, step=epoch)
+            mlflow_log_metrics(validation_metrics.as_dict(), step=epoch)
+
+            if best_metrics is None:
+                best_metrics = validation_metrics
+            # BEST METRICS GETS UPDATED IN THIS FUNCTION
+            else:
+                improved, best_metrics = any_metrics_improved(best_metrics, validation_metrics)
+                if improved:
+                    mlflow_log_best_metrics(best_metrics.as_dict())
+                    save_model(model, train_loader, epoch)
 
