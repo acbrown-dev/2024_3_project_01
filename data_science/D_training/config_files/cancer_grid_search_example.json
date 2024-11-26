@@ -1,0 +1,15 @@
+{
+    "benign_loss_weight_range": [1,7,1],
+    "malignant_loss_weight_range": [1,7,1],
+    "learning_rates": [1e-5, 5e-5, 1e-4, 5e-4, 1e-3],
+    "encoder_names": [ "resnet152"],
+    "dataset_path": "C:/Users/alexc/Desktop/cmpt340final_project/2024_3_project_01/data_science/D_training/datasets/breast_cancer_data/original",
+    "cache_dir": "C:/Users/alexc/Desktop/cmpt340final_project/2024_3_project_01/data_science/D_training/datasets/breast_cancer_data/cancer_preprocess_cache",
+    "mlruns_dir": "file:C:/Users/alexc/Desktop/cmpt340final_project/2024_3_project_01/data_science/D_training/mlruns/",
+    "fixed_params": {
+        "model_class": "data_science.C_models.cancer_segmentation_models.FPNModel",
+        "num_epochs": 80,
+        "transforms": ["RandomHorizontalFlip", "RandomVerticalFlip", "RandomRotation"]
+    }
+
+}
