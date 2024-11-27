@@ -102,6 +102,21 @@ conda activate amazing
 python evaluate.py --epochs=10 --data=/in/put/dir
 ```
 
+Regarding Kaggle API key(s):
+
+After download your kaggle.json api information from https://www.kaggle.com/docs/api use:
+
+```
+vi ~/.zshrc
+```
+
+to access the .zshrc to store the your Kaggle API information, which you want to set in the following format:
+
+```
+export KAGGLE_USERNAME="{your username}"
+export KAGGLE_KEY="{your key}"
+```
+
 Data can be found at ...
 Output will be saved in ...
 
