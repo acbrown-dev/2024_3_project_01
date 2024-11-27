@@ -47,6 +47,7 @@ def run_from_config(config_path, train_subset, validation_subset):
         #the subset are torch.utils.data.Subset objects
         # add the indices from the validation set to the training set
         train_subset.indices += validation_subset.indices
+        validation_subset = test_subset
 
 
     mlflow_training_run(
