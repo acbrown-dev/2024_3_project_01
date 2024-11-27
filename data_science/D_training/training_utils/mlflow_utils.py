@@ -7,6 +7,12 @@ from mlflow.models.signature import ModelSignature, infer_signature
 from mlflow.types.schema import Schema, TensorSpec
 import numpy as np
 import torch
+import warnings
+warnings.filterwarnings("ignore")
+import logging
+
+# Suppress warnings from the specific MLflow module
+logging.getLogger("mlflow.utils.requirements_utils").setLevel(logging.ERROR)
 
 def mlflow_log_run_params(params):
     for key, value in params.items():
@@ -34,6 +40,7 @@ def any_metrics_improved(best_metrics: EpochSummary, current_metrics: EpochSumma
     return any_better, best_metrics
             
 def save_model(model, dataloader,epoch):
+    warnings.filterwarnings("ignore")
     input_example = next(iter(dataloader))[0][0:1].cuda()
     with torch.no_grad():
         model.eval()
