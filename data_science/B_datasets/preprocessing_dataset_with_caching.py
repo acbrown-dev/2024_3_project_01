@@ -25,12 +25,12 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
     The idea is this: keep kaggle datasets in their original format. Each dataset class will have a preprocessor that transforms the data into the format that the models expect. Optionally, save
     the preprocessed data to disk.
     '''
-    def __init__(self, root_dir : str, preprocessor : Preprocessor, cache_dir=None):
+    def __init__(self, root_dir : str, preprocessor : Preprocessor, cache_dir=None, random_transform_creator : ComposeRandomFunctionalTransformsCreator = None):
         self.root_dir = root_dir
-        self._transform : transforms.Transform = None
         self.cache_dir = cache_dir
         self.preprocessor = preprocessor
-        self.random_transform_creator : ComposeRandomFunctionalTransformsCreator = None
+        self.random_transform_creator = random_transform_creator
+        self._use_transforms = False
 
 
     def __getitem__(self, idx) -> tuple[torch.Tensor, torch.Tensor, object]:
@@ -47,7 +47,9 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
                 image, mask = torch.load(cache_path,weights_only=True)
         else:
             image, mask = self.preprocessor.preprocess(image_path, mask_location)
-        if self.random_transform_creator is not None:
+        if self.use_transforms:
+            if self.random_transform_creator is None:
+                raise ValueError("self.random_transform_creator is None. Set it to a RandomFunctionalTransformCreator before using transforms.")
             #concatenate the image and mask so that the same random transform is applied to both
             transform = self.random_transform_creator.create_transform()
             image = transform(image)
@@ -72,3 +74,9 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
     def clear_cache(self):
         for f in glob.glob(f'{self.cache_dir}/*.pt'):
             os.remove(f)
+
+    def use_transforms(self):
+        self._use_transforms = True
+
+    def dont_use_transforms(self):
+        self._use_transforms = False

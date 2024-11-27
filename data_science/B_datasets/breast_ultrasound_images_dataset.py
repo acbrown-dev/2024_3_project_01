@@ -7,6 +7,7 @@ import torchvision
 from abc import ABC, abstractmethod
 import os
 from data_science.B_datasets.preprocessing_dataset_with_caching import Preprocessor, PreprocessingDatasetWithCaching
+from data_science.D_training.training_utils.random_functional_transforms import ComposeRandomFunctionalTransformsCreator
 
 class CancerMaskChannels:
     NORMAL = 0
@@ -77,11 +78,12 @@ class BreastUltrasoundImagesPreprocessorForCancerSegmentation(BreastUltrasoundIm
 
 
 class BUIDataset(PreprocessingDatasetWithCaching,ABC):
-    def __init__(self,preprocessor, root_dir, cache_dir=None, transforms=[]):
+    def __init__(self,preprocessor, root_dir, cache_dir=None, random_transform_creator : ComposeRandomFunctionalTransformsCreator = None):
         super().__init__(root_dir, preprocessor, cache_dir)
         dir_contents = glob.glob(f"{root_dir}/**/*.png",recursive=True)
         self.mask_paths = [path for path in dir_contents if "mask" in os.path.basename(path)]
         self.image_paths = [path for path in dir_contents if "mask" not in os.path.basename(path)]
+        self.random_transform_creator = random_transform_creator
 
 
     def _get_image_and_mask_location(self, idx):
@@ -103,12 +105,12 @@ class BUIDataset(PreprocessingDatasetWithCaching,ABC):
 
     
 class TumourBUIDataset(BUIDataset):
-    def __init__(self, root_dir, cache_dir=None, transforms=[]):
-        super().__init__(BreastUltrasoundImagesPreprocessor(), root_dir, cache_dir, transforms)
+    def __init__(self, root_dir, cache_dir=None, random_transform_creator : ComposeRandomFunctionalTransformsCreator = None):
+        super().__init__(BreastUltrasoundImagesPreprocessor(), root_dir, cache_dir, random_transform_creator)
 
 class CancerBUIDataset(BUIDataset):
-    def __init__(self, root_dir, cache_dir=None, transforms=[]):
-        super().__init__(BreastUltrasoundImagesPreprocessorForCancerSegmentation(), root_dir, cache_dir, transforms)
+    def __init__(self, root_dir, cache_dir=None, random_transform_creator : ComposeRandomFunctionalTransformsCreator = None):
+        super().__init__(BreastUltrasoundImagesPreprocessorForCancerSegmentation(), root_dir, cache_dir, random_transform_creator)
 
 
 if __name__ == "__main__":

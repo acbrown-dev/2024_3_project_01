@@ -17,7 +17,8 @@ import torch.optim as optim
 from data_science.D_training.training_utils.splitting_procedure import split_dataset
 from dataclasses import dataclass, asdict
 import importlib
-
+import warnings
+warnings.filterwarnings("ignore")
 '''
 Functions and classes to be used in training cancer segmentation models.
 
@@ -242,8 +243,8 @@ def get_file_names(subset : torch.utils.data.Subset):
     return [subset.dataset.image_paths[idx] for idx in subset.indices]
 
 
-def mlflow_training_run(run_params: RunParams, dataset, mlruns_dir):
-    train_subset, val_subset, test_subset = split_dataset(dataset)
+def mlflow_training_run(run_params: RunParams, train_subset, val_subset, mlruns_dir):
+    
 
     train_loader = torch.utils.data.DataLoader(train_subset, batch_size=4, shuffle=True)
     val_loader = torch.utils.data.DataLoader(val_subset, batch_size=4, shuffle=True)
@@ -269,16 +270,17 @@ def mlflow_training_run(run_params: RunParams, dataset, mlruns_dir):
         transform_creator = ComposeRandomFunctionalTransformsCreator(
             transform_creators=[TRANSFORM_MAPPING[transform] for transform in run_params.transforms]
         )
-
-    random_transform_creator = transform_creator
-    dataset.random_transform_creator = random_transform_creator
+        random_transform_creator = transform_creator
+        train_subset.dataset.random_transform_creator = random_transform_creator
     # dataset.random_transform_creator = None
     run_name = f'{run_params.model_class.split(".")[-1]}_{run_params.encoder_name}_lr_{run_params.learning_rate}_loss_weights_{run_params.loss_weights}'
     with mlflow.start_run(run_name=run_name):
         mlflow_log_run_params(asdict(run_params))
         mlflow.log_text(str(get_file_names(train_subset)),"train_files.txt")
-        for epoch in range(num_epochs):
+        for epoch in tqdm(range(num_epochs)):
+            train_subset.dataset.use_transforms()
             train_loss = train(model, train_loader, criterion, optimizer, device)
+            train_subset.dataset.dont_use_transforms()
             validation_metrics = validate(model, val_loader, criterion, device)
             mlflow_log_metrics({'train_loss': train_loss.value}, step=epoch)
             mlflow_log_metrics(validation_metrics.as_dict(), step=epoch)
