@@ -4,7 +4,17 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
-from data_science.D_training.training_utils.epoch_metric import EpochMetric
+from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
+import importlib
+import torch.nn as nn
+import torch.optim as optim
+from data_science.D_training.training_utils.splitting_procedure import split_dataset
+from dataclasses import dataclass, asdict
+import importlib
+import mlflow
+from data_science.D_training.training_utils.mlflow_utils import mlflow_log_run_params, mlflow_log_metrics, mlflow_log_best_metrics, any_metrics_improved, save_model
+from data_science.D_training.training_utils.random_functional_transforms import ComposeRandomFunctionalTransformsCreator, RandomHorizontalFlipCreator, RandomVerticalFlipCreator, RandomRotationCreator
+
 
 '''
 Functions and classes to be used in training tumour segmentation models.
@@ -166,7 +176,7 @@ class FPR(PredictionUpdatedMetric):
 
 
 
-class EpochSummary:
+class TumourEpochSummary(EpochSummary):
     '''
     To be returned by the validate function. Contains all the metrics we want to track.
 
@@ -190,7 +200,24 @@ class EpochSummary:
             if isinstance(metric, PredictionUpdatedMetric):
                 metric.update(output, mask)
 
-
+    def __str__(self):
+        return f'''
+            Mean IOU: {self.mean_iou.value:.3f}\n
+            Pixel Accuracy: {self.pixel_accuracy.value:.3f}\n
+            Mean Loss: {self.mean_loss.value:.3f}\n
+            Median Loss: {self.median_loss.value:.3f}\n
+            TPR: {self.tpr.value:.3f}\n
+            FPR: {self.fpr.value:.3f}'''
+    
+    def __repr__(self):
+        return self.__str__()
+    
+    def as_dict(self):
+        return {k: v.value for k, v in self.__dict__.items() if isinstance(v, EpochMetric)}
+    
+    def __iter__(self):
+        return iter([v for v in self.__dict__.values() if isinstance(v, EpochMetric)])
+    
 
 #gpt generated
 def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
@@ -216,12 +243,12 @@ def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
     
     return running_loss
 
-def validate(model, val_loader, criterion, device, activation_func=None) -> EpochSummary:
+def validate(model, val_loader, criterion, device, activation_func=None) -> TumourEpochSummary:
     '''
     Validation loop for a single epoch.
     '''
     model.eval()
-    metrics = EpochSummary()
+    metrics = TumourEpochSummary()
     already_displayed = False
     with torch.no_grad():
         for images, masks, _ in val_loader:
@@ -231,8 +258,10 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Epoc
 
             outputs = model(images)
             loss = criterion(outputs, masks)
-
-            predicted = (activation_func(outputs) > 0.5).float() 
+            if activation_func is not None:
+                predicted = (activation_func(outputs) > 0.5).float()
+            else:#sigmoid in model already
+                predicted = (outputs > 0.5).float()
     
             for image, mask, predicted in zip(images, masks, predicted):
                 metrics.update(predicted, mask, loss)
@@ -244,6 +273,9 @@ def validate(model, val_loader, criterion, device, activation_func=None) -> Epoc
         
 
     return metrics
+
+
+
 
 def iou_score(output, mask):
     '''
@@ -280,4 +312,80 @@ def display_perf_visual(image, mask, pred):
     plt.show()
 
 
+
+@dataclass
+class RunParams:
+    model_class: str
+    encoder_name: str
+    loss_weights: list[float]
+    learning_rate: float
+    num_epochs: int
+    transforms : list[str] #list 
+
+_example_run_param_json = {
+    "model_class": "data_science.D_training.models.unet.UNet",
+    "encoder_name": "resnet152",
+    "loss_weights": [1],
+    "learning_rate": 1e-4,
+    "num_epochs": 30,
+    "transforms": ["RandomHorizontalFlip", "RandomVerticalFlip", "RandomRotation"]
+}
+
+
+TRANSFORM_MAPPING = {
+    'RandomHorizontalFlip': RandomHorizontalFlipCreator(0.5),
+    'RandomVerticalFlip': RandomVerticalFlipCreator(0.5),
+    'RandomRotation': RandomRotationCreator(30)
+}
+
+
+def mlflow_training_run(run_params: RunParams, dataset):
+
+    train_subset, val_subset, test_subset = split_dataset(dataset)
+
+    train_loader = torch.utils.data.DataLoader(train_subset, batch_size=4, shuffle=True)
+    val_loader = torch.utils.data.DataLoader(val_subset, batch_size=4, shuffle=True)
+
+    mlflow.set_tracking_uri('./mlruns')
+    mlflow.set_experiment('Tumour Segmentation')
+
+    # replace with the model you want to train
+    model_module = importlib.import_module(".".join(run_params.model_class.split(".")[:-1]))
+    model_class = getattr(model_module, run_params.model_class.split(".")[-1])
+    model = model_class(encoder_name=run_params.encoder_name, classes=3).cuda()
+
+    criterion = nn.BCEWithLogitsLoss(weight=torch.tensor(run_params.loss_weights).cuda())
+
+    device = 'cuda'
+    optimizer = optim.Adam(model.parameters(), lr=run_params.learning_rate) # suggest 1e-5 for fpn, 1e-4 for unet
+
+    num_epochs = run_params.num_epochs
+
+    best_metrics = None
+
+    if len(run_params.transforms) > 0:
+        transform_creator = ComposeRandomFunctionalTransformsCreator(
+            transform_creators=[TRANSFORM_MAPPING[transform] for transform in run_params.transforms]
+        )
+
+    random_transform_creator = transform_creator
+    dataset.random_transform_creator = random_transform_creator
+    # dataset.random_transform_creator = None
+
+    with mlflow.start_run():
+        mlflow_log_run_params(asdict(run_params))
+        for epoch in range(num_epochs):
+            train_loss = train(model, train_loader, criterion, optimizer, device)
+            validation_metrics = validate(model, val_loader, criterion, device)
+            mlflow_log_metrics({'train_loss': train_loss.value}, step=epoch)
+            mlflow_log_metrics(validation_metrics.as_dict(), step=epoch)
+
+            if best_metrics is None:
+                best_metrics = validation_metrics
+            # BEST METRICS GETS UPDATED IN THIS FUNCTION
+            else:
+                improved, best_metrics = any_metrics_improved(best_metrics, validation_metrics)
+                if improved:
+                    mlflow_log_best_metrics(best_metrics.as_dict())
+                    save_model(model, train_loader, epoch)
 

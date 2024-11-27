@@ -1,11 +1,14 @@
 # Updated App Code
+# Updated App Code
 import dash
+from dash import dcc, html, Input, Output, State, ctx, ALL
 from dash import dcc, html, Input, Output, State, ctx, ALL
 import dash_bootstrap_components as dbc
 import numpy as np
 from PIL import Image
 import io
 import base64
+import uuid
 import uuid
 
 # Initialize Dash app
@@ -94,6 +97,41 @@ app.index_string = '''
                 cursor: pointer;
                 font-size: 12px;
             }
+            .uploaded-images {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 1rem;
+                margin-top: 1rem;
+            }
+            .uploaded-image {
+                width: 100px;
+                height: 100px;
+                object-fit: cover;
+                border-radius: 0.5rem;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            }
+            .image-history-item {
+                position: relative;
+                display: inline-block;
+                margin-top: 20px;
+                margin-right: 10px;
+                padding: 1.5rem;
+                gap: 1rem;
+            }
+            .remove-btn {
+                position: absolute;
+                top: 0;
+                right: 0;
+                background: red;
+                color: white;
+                border: none;
+                border-radius: 50%;
+                width: 20px;
+                height: 20px;
+                cursor: pointer;
+                font-size: 12px;
+            }
         </style>
     </head>
     <body>
@@ -113,9 +151,19 @@ def generate_download_href(image_data, filename="segmentation_result.png"):
 
 # Function to convert image to base64
 def pil_image_to_base64(img):
+# Updated helper function for base64 encoding to download as a file
+def generate_download_href(image_data, filename="segmentation_result.png"):
+    return f"data:image/png;base64,{base64.b64encode(image_data).decode()}", filename
+
+# Function to convert image to base64
+def pil_image_to_base64(img):
     buffered = io.BytesIO()
     img.save(buffered, format="PNG")
     return f"data:image/png;base64,{base64.b64encode(buffered.getvalue()).decode()}"
+
+def decode_image(content):
+    _, content_string = content.split(',')
+    return Image.open(io.BytesIO(base64.b64decode(content_string)))
 
 def decode_image(content):
     _, content_string = content.split(',')
@@ -160,10 +208,43 @@ def segmentation_algorithm(original_img, mask_img):
 
 
 # Layout
+# Helper functions
+def decode_base64_to_image(base64_str):
+    """Decode a base64 string to a PIL Image."""
+    base64_str = base64_str.split(",")[1]  # Remove the data:image/...;base64, prefix
+    img_data = base64.b64decode(base64_str)
+    return Image.open(io.BytesIO(img_data))
+
+def encode_image_to_base64(image_path):
+    """Encode an image file to a base64 string."""
+    with open(image_path, "rb") as f:
+        encoded = base64.b64encode(f.read()).decode("utf-8")
+    return f"data:image/png;base64,{encoded}"
+
+# placeholder for our own work
+def segmentation_algorithm(original_img, mask_img):
+    """Perform a dummy segmentation by combining the original image and the mask."""
+    original_np = np.array(original_img)
+    mask_np = np.array(mask_img)
+
+    # Ensure dimensions match
+    if original_np.shape != mask_np.shape:
+        mask_np = np.resize(mask_np, original_np.shape)
+
+    # Dummy segmentation logic: Blend original and mask
+    segmented_np = np.where(mask_np > 128, original_np, 0)
+
+    # Convert back to PIL Image
+    return Image.fromarray(segmented_np.astype(np.uint8))
+
+
+# Layout
 app.layout = html.Div([
     html.H1("Image Segmentation Dashboard", className="title"),
 
+
     dbc.Row([
+        # Original Image Panel
         # Original Image Panel
         dbc.Col([
             html.Div([
@@ -192,6 +273,8 @@ app.layout = html.Div([
         ], width=4),
 
         # Mask Image Panel
+
+        # Mask Image Panel
         dbc.Col([
             html.Div([
                 html.H5("Mask Image", className="image-title"),
@@ -217,6 +300,8 @@ app.layout = html.Div([
                 ])
             ], className="image-card")
         ], width=4),
+
+        # Segmentation Result Panel
 
         # Segmentation Result Panel
         dbc.Col([

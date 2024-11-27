@@ -4,11 +4,21 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from abc import ABC, abstractmethod
 import bisect
-from data_science.D_training.training_utils.epoch_metric import EpochMetric
+from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
 from data_science.D_training.training_utils.train_tumour import MeanIOU, PixelAccuracy, MeanLoss, MedianLoss, TPR, FPR, SingleValueUpdatedMetric, PredictionUpdatedMetric
-from data_science.D_training.datasets import CancerSegmentationDataset
+from data_science.B_datasets.breast_ultrasound_images_dataset import CancerMaskChannels
 from typing import Type
-
+import mlflow
+from data_science.D_training.training_utils.mlflow_utils import mlflow_log_run_params, mlflow_log_metrics, mlflow_log_best_metrics, any_metrics_improved, save_model
+from data_science.D_training.training_utils.random_functional_transforms import ComposeRandomFunctionalTransformsCreator, RandomHorizontalFlipCreator, RandomVerticalFlipCreator, RandomRotationCreator
+import importlib
+import torch.nn as nn
+import torch.optim as optim
+from data_science.D_training.training_utils.splitting_procedure import split_dataset
+from dataclasses import dataclass, asdict
+import importlib
+import warnings
+warnings.filterwarnings("ignore")
 '''
 Functions and classes to be used in training cancer segmentation models.
 
@@ -44,17 +54,20 @@ def create_multiclass_metric(metric_class : PredictionUpdatedMetric, class_idx, 
 
 # These could all be calculated from a confusion matrix. Would simplify things to have a single metric (ConfusionMatrixTable) that can calculate all of these.
 
-BenignMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerSegmentationDataset.BENIGN_IDX, 3)
-MalignantMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerSegmentationDataset.MALIGNANT_IDX, 3)
+BenignMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.BENIGN, 3)
+MalignantMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.MALIGNANT, 3)
 
-BenignTPR : Type[TPR] = create_multiclass_metric(TPR, CancerSegmentationDataset.BENIGN_IDX, 3)
-MalignantTPR : Type[TPR] = create_multiclass_metric(TPR, CancerSegmentationDataset.MALIGNANT_IDX, 3)
+BenignTPR : Type[TPR] = create_multiclass_metric(TPR, CancerMaskChannels.BENIGN, 3)
+MalignantTPR : Type[TPR] = create_multiclass_metric(TPR, CancerMaskChannels.MALIGNANT, 3)
 
-BenignFPR : Type[FPR] = create_multiclass_metric(FPR, CancerSegmentationDataset.BENIGN_IDX, 3)
-MalignantFPR : Type[FPR] = create_multiclass_metric(FPR, CancerSegmentationDataset.MALIGNANT_IDX, 3)
+BenignFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.BENIGN, 3)
+MalignantFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.MALIGNANT, 3)
 
 
-class CancerEpochSummary:
+
+
+
+class CancerEpochSummary(EpochSummary):
     '''
     To be returned by the validate function. Contains all the metrics we want to track.
 
@@ -140,7 +153,6 @@ def validate(model, val_loader, criterion, device) -> CancerEpochSummary:
     '''
     model.eval()
     metrics = CancerEpochSummary()
-    already_displayed = False
     with torch.no_grad():
         for images, masks, _ in val_loader:
             images : torch.Tensor
@@ -156,14 +168,7 @@ def validate(model, val_loader, criterion, device) -> CancerEpochSummary:
     
             for image, mask, predicted in zip(images, arg_maxed_masks, predicted):
                 metrics.update(predicted, mask, loss)
-                if not already_displayed and metrics.benign_mean_iou.history[-1] < 0.3:
-                    print(f'Bad Benign IOU Example, IOU: {metrics.benign_mean_iou.value}')
-                    display_perf_visual(image, mask, predicted)
-                    already_displayed = True
-                if not already_displayed and metrics.benign_mean_iou.history[-1] < 0.3:
-                    print(f'Bad Malignant IOU Example, IOU: {metrics.malignant_mean_iou.value}')
-                    display_perf_visual(image, mask, predicted)
-                    already_displayed = True
+
         
 
     return metrics
@@ -192,8 +197,8 @@ def display_perf_visual(image : torch.Tensor, argmaxed_mask : torch.Tensor, pred
 def display_continuous_perf_visual(image : torch.Tensor, mask : torch.Tensor, output : torch.Tensor):
     image= image.cpu().numpy().squeeze()
     #output is a tensor of shape (1, C, H, W) where C are probabilities for each class. Multiply by 255 to get pixel value color corresponding to probability mix
-    mask = mask.cpu().numpy().swapaxes(0,2).swapaxes(0,1) * 255
-    output = output.cpu().numpy().swapaxes(0,2).swapaxes(0,1) * 255
+    mask = mask.cpu().numpy().swapaxes(0,2).swapaxes(0,1) 
+    output = output.cpu().numpy().swapaxes(0,2).swapaxes(0,1) 
     print(mask.shape)
     print(output.shape)
     fig, axs = plt.subplots(1, 3, figsize=(20, 20))
@@ -209,4 +214,82 @@ def display_continuous_perf_visual(image : torch.Tensor, mask : torch.Tensor, ou
 
 
 
+@dataclass
+class RunParams:
+    model_class: str
+    encoder_name: str
+    loss_weights: list[float]
+    learning_rate: float
+    num_epochs: int
+    transforms : list[str] #list 
 
+_example_run_param_json = {
+    "model_class": "data_science.D_training.models.unet.UNet",
+    "encoder_name": "resnet34",
+    "loss_weights": [1, 4, 4],
+    "learning_rate": 1e-4,
+    "num_epochs": 30,
+    "transforms": ["RandomHorizontalFlip", "RandomVerticalFlip", "RandomRotation"]
+}
+
+
+TRANSFORM_MAPPING = {
+    'RandomHorizontalFlip': RandomHorizontalFlipCreator(0.5),
+    'RandomVerticalFlip': RandomVerticalFlipCreator(0.5),
+    'RandomRotation': RandomRotationCreator(30)
+}
+
+def get_file_names(subset : torch.utils.data.Subset):
+    return [subset.dataset.image_paths[idx] for idx in subset.indices]
+
+
+def mlflow_training_run(run_params: RunParams, train_subset, val_subset, mlruns_dir):
+    
+
+    train_loader = torch.utils.data.DataLoader(train_subset, batch_size=4, shuffle=True)
+    val_loader = torch.utils.data.DataLoader(val_subset, batch_size=4, shuffle=True)
+
+    mlflow.set_tracking_uri(mlruns_dir)
+    mlflow.set_experiment('Cancer Segmentation')
+
+    # replace with the model you want to train
+    model_module = importlib.import_module(".".join(run_params.model_class.split(".")[:-1]))
+    model_class = getattr(model_module, run_params.model_class.split(".")[-1])
+    model = model_class(encoder_name=run_params.encoder_name, classes=3).cuda()
+
+    criterion = nn.CrossEntropyLoss(weight=torch.tensor(run_params.loss_weights).cuda())
+
+    device = 'cuda'
+    optimizer = optim.Adam(model.parameters(), lr=run_params.learning_rate) # suggest 1e-5 for fpn, 1e-4 for unet
+
+    num_epochs = run_params.num_epochs
+
+    best_metrics = None
+
+    if len(run_params.transforms) > 0:
+        transform_creator = ComposeRandomFunctionalTransformsCreator(
+            transform_creators=[TRANSFORM_MAPPING[transform] for transform in run_params.transforms]
+        )
+        random_transform_creator = transform_creator
+        train_subset.dataset.random_transform_creator = random_transform_creator
+    # dataset.random_transform_creator = None
+    run_name = f'{run_params.model_class.split(".")[-1]}_{run_params.encoder_name}_lr_{run_params.learning_rate}_loss_weights_{run_params.loss_weights}'
+    with mlflow.start_run(run_name=run_name):
+        mlflow_log_run_params(asdict(run_params))
+        mlflow.log_text(str(get_file_names(train_subset)),"train_files.txt")
+        for epoch in tqdm(range(num_epochs)):
+            train_subset.dataset.use_transforms()
+            train_loss = train(model, train_loader, criterion, optimizer, device)
+            train_subset.dataset.dont_use_transforms()
+            validation_metrics = validate(model, val_loader, criterion, device)
+            mlflow_log_metrics({'train_loss': train_loss.value}, step=epoch)
+            mlflow_log_metrics(validation_metrics.as_dict(), step=epoch)
+
+            if best_metrics is None:
+                best_metrics = validation_metrics
+            # BEST METRICS GETS UPDATED IN THIS FUNCTION
+            else:
+                improved, best_metrics = any_metrics_improved(best_metrics, validation_metrics)
+                if improved:
+                    mlflow_log_best_metrics(best_metrics.as_dict())
+                    save_model(model, train_loader, epoch)
