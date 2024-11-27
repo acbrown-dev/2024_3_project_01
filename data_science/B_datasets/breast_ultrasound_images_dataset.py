@@ -18,15 +18,26 @@ class BreastUltrasoundImagesPreprocessor(Preprocessor):
     def preprocess(self, image_path, mask_paths):
         image = torchvision.io.read_image(image_path)
         masks = [torchvision.io.read_image(mask_path) for mask_path in mask_paths]
+        image = self.preprocess_image(image)
+        mask = self.preprocess_masks(masks)
+        return image, mask
+    
+    def preprocess_image(self, image):
         image = self._eliminate_extra_channels(image)
+        #make images 256x256
+        resize_transform = torchvision.transforms.Resize((256,256))
+        image = resize_transform(image)
+        image = image.float() / 255.0
+        return image.float()
+    
+    def preprocess_masks(self, masks):
         masks = [self._eliminate_extra_channels(mask) for mask in masks]
         mask = self._merge_masks(masks)
         #make images 256x256
         resize_transform = torchvision.transforms.Resize((256,256))
-        image,mask = resize_transform(image),resize_transform(mask)
-        image = image.float() / 255.0
+        mask = resize_transform(mask)
         mask = mask.clip(0,1)
-        return image.float(), mask.float()
+        return mask.float()
 
     def _eliminate_extra_channels(self, image : torch.Tensor):
         '''BUI Dataset PNG's have 3 channels, but each channel has the same values. This function eliminates the extra dimensions.

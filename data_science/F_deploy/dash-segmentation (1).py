@@ -1,11 +1,14 @@
 # Updated App Code
+# Updated App Code
 import dash
+from dash import dcc, html, Input, Output, State, ctx, ALL
 from dash import dcc, html, Input, Output, State, ctx, ALL
 import dash_bootstrap_components as dbc
 import numpy as np
 from PIL import Image
 import io
 import base64
+import uuid
 import uuid
 
 # Initialize Dash app
@@ -94,6 +97,41 @@ app.index_string = '''
                 cursor: pointer;
                 font-size: 12px;
             }
+            .uploaded-images {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 1rem;
+                margin-top: 1rem;
+            }
+            .uploaded-image {
+                width: 100px;
+                height: 100px;
+                object-fit: cover;
+                border-radius: 0.5rem;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            }
+            .image-history-item {
+                position: relative;
+                display: inline-block;
+                margin-top: 20px;
+                margin-right: 10px;
+                padding: 1.5rem;
+                gap: 1rem;
+            }
+            .remove-btn {
+                position: absolute;
+                top: 0;
+                right: 0;
+                background: red;
+                color: white;
+                border: none;
+                border-radius: 50%;
+                width: 20px;
+                height: 20px;
+                cursor: pointer;
+                font-size: 12px;
+            }
         </style>
     </head>
     <body>
@@ -116,6 +154,19 @@ def pil_image_to_base64(img):
     buffered = io.BytesIO()
     img.save(buffered, format="PNG")
     return f"data:image/png;base64,{base64.b64encode(buffered.getvalue()).decode()}"
+# Updated helper function for base64 encoding to download as a file
+def generate_download_href(image_data, filename="segmentation_result.png"):
+    return f"data:image/png;base64,{base64.b64encode(image_data).decode()}", filename
+
+# Function to convert image to base64
+def pil_image_to_base64(img):
+    buffered = io.BytesIO()
+    img.save(buffered, format="PNG")
+    return f"data:image/png;base64,{base64.b64encode(buffered.getvalue()).decode()}"
+
+def decode_image(content):
+    _, content_string = content.split(',')
+    return Image.open(io.BytesIO(base64.b64decode(content_string)))
 
 def decode_image(content):
     _, content_string = content.split(',')
@@ -160,10 +211,43 @@ def segmentation_algorithm(original_img, mask_img):
 
 
 # Layout
+# Helper functions
+def decode_base64_to_image(base64_str):
+    """Decode a base64 string to a PIL Image."""
+    base64_str = base64_str.split(",")[1]  # Remove the data:image/...;base64, prefix
+    img_data = base64.b64decode(base64_str)
+    return Image.open(io.BytesIO(img_data))
+
+def encode_image_to_base64(image_path):
+    """Encode an image file to a base64 string."""
+    with open(image_path, "rb") as f:
+        encoded = base64.b64encode(f.read()).decode("utf-8")
+    return f"data:image/png;base64,{encoded}"
+
+# placeholder for our own work
+def segmentation_algorithm(original_img, mask_img):
+    """Perform a dummy segmentation by combining the original image and the mask."""
+    original_np = np.array(original_img)
+    mask_np = np.array(mask_img)
+
+    # Ensure dimensions match
+    if original_np.shape != mask_np.shape:
+        mask_np = np.resize(mask_np, original_np.shape)
+
+    # Dummy segmentation logic: Blend original and mask
+    segmented_np = np.where(mask_np > 128, original_np, 0)
+
+    # Convert back to PIL Image
+    return Image.fromarray(segmented_np.astype(np.uint8))
+
+
+# Layout
 app.layout = html.Div([
     html.H1("Image Segmentation Dashboard", className="title"),
 
+
     dbc.Row([
+        # Original Image Panel
         # Original Image Panel
         dbc.Col([
             html.Div([
@@ -186,10 +270,12 @@ app.layout = html.Div([
                         accept="image/*",
                         multiple=False
                     ),
-                    html.Div(id="original-image-history", className="uploaded-images", style={'margin-top': '10px', 'margin-bottom': '10px'})
+                    html.Div(id="original-image-history", className="image-history", style={'margin-top': '10px', 'margin-bottom': '10px'})
                 ])
             ], className="image-card")
         ], width=4),
+
+        # Mask Image Panel
 
         # Mask Image Panel
         dbc.Col([
@@ -213,10 +299,12 @@ app.layout = html.Div([
                         accept="image/*",
                         multiple=False
                     ),
-                    html.Div(id="mask-image-history", className="uploaded-images", style={'margin-top': '10px', 'margin-bottom': '10px'})
+                    html.Div(id="mask-image-history", className="image-history", style={'margin-top': '10px', 'margin-bottom': '10px'})
                 ])
             ], className="image-card")
         ], width=4),
+
+        # Segmentation Result Panel
 
         # Segmentation Result Panel
         dbc.Col([
@@ -228,109 +316,25 @@ app.layout = html.Div([
                         style={'width': '100%', 'height': '100%', 'object-fit': 'cover'}
                     )
                 ], className="image-container"),
-                dbc.Row(
-                    [
-                        dbc.Col(
-                            dbc.Button(
-                                "Show Segmentation Result",
-                                id="segment-button",
-                                color="success",
-                                className="mt-2",
-                                style={
-                                    'padding': '0.75rem 1.5rem',
-                                    'font-weight': 'bold',
-                                    'box-shadow': '0 4px 6px rgba(0, 0, 0, 0.1)',
-                                }
-                            ),
-                            width="auto"
-                        ),
-                        dbc.Col(
-                            dcc.Dropdown(
-                                id="seg-dropdown",  # Corrected ID here
-                                options=[
-                                    {"label": "FPN", "value": "FPN"},
-                                    {"label": "UNet", "value": "UNet"},
-                                    {"label": "DeepLab", "value": "DeepLab"}
-                                ],
-                                value="FPN",  # Default selected value
-                                placeholder="Select A Segmentation Model",
-                                style={
-                                    'font-weight': 'bold',  # Matches button's font weight
-                                    'text-align': 'center',  # Center align text
-                                    'text-align-last': 'center',  # Ensure the selected text is centered
-                                },
-                            ),
-                            width=True  # Takes the remaining space next to the button
-                        ),
-                    ],
-                    justify="start",  # Aligns items to the left
-                    align="center",   # Vertically centers items
-                    className="mt-2"
-                ),
                 dbc.Button(
-                    "Save Segmentation Result",
-                    id="save-button",
-                    color="info",
+                    "Show Segmentation Result",
+                    id="segment-button",
+                    color="success",
                     className="mt-2",
-                    disabled=True,
                     style={
                         'padding': '0.75rem 1.5rem',
                         'font-weight': 'bold',
                         'box-shadow': '0 4px 6px rgba(0, 0, 0, 0.1)'
                     }
                 ),
-                html.Div(id="error-message", style={"color": "red", "margin-top": "1rem"})
+                html.Div(id="error-message", style={"color": "red", "margin-top": "1rem"}),
+                dbc.Button("Save Segmentation Result", id="save-button", color="info", className="mt-2", disabled=True, href="")
             ], className="image-card")
         ], width=4)
     ])
 ])
 
-# Callback to update segmentation result and enable saving
-@app.callback(
-    [Output("segmentation-result", "src"),
-     Output("save-button", "disabled")],
-    [Input("segment-button", "n_clicks")],
-    [State("original-image", "src"), State("mask-image", "src"), State("seg-dropdown", "value")],  # Updated State
-)
-def perform_segmentation(n_clicks, original_src, mask_src, mode):
-    if not n_clicks or not original_src or not mask_src or not mode:
-        return dash.no_update, True
 
-    # Decode images
-    original_img = decode_base64_to_image(original_src)
-    mask_img = decode_base64_to_image(mask_src)
-
-    # Perform segmentation based on mode
-    if mode == "FPN":
-        print("FPN")
-    elif mode == "UNet":
-        print("UNet")
-    elif mode == "DeepLab":
-        print("DeepLab")
-    else:
-        print("Default")
-
-    result_img = segmentation_algorithm(original_img, mask_img)
-    result_src = pil_image_to_base64(result_img)
-    return result_src, False
-
-
-# Callback to save result and update dropdown (remove saved-results-dropdown)
-@app.callback(
-    Output("seg-dropdown", "options"),
-    [Input("save-button", "n_clicks")],
-    [State("segmentation-result", "src")],
-)
-def save_segmentation_result(n_clicks, segmentation_src):
-    if not n_clicks or not segmentation_src:
-        return dash.no_update
-
-    # Generate a unique identifier for the saved result
-    result_id = str(uuid.uuid4())
-    new_option = {"label": f"Segmentation {result_id[:6]}", "value": result_id}  # Simplified label
-
-    # Optionally store the result in memory (or a database)
-    return [{"label": "Select Segmentation Result", "value": None}, new_option]  # Example response
 
 @app.callback(
     [Output("original-image", "src"),
@@ -346,7 +350,6 @@ def save_segmentation_result(n_clicks, segmentation_src):
 )
 def update_images(upload_original, upload_mask, remove_clicks, select_clicks, original_history, mask_history):
     ctx_trigger = ctx.triggered_id  # Identify the triggered input
-    
     if not original_history:
         original_history = []
     if not mask_history:
@@ -358,7 +361,7 @@ def update_images(upload_original, upload_mask, remove_clicks, select_clicks, or
 
     # Handle image upload
     if ctx_trigger == "upload-original-image" and upload_original:
-        img_element = html.Div([ 
+        img_element = html.Div([
             html.Img(src=upload_original, className="uploaded-image"),
             html.Button("X", className="remove-btn", id={"type": "remove-image", "category": "original", "index": len(original_history)})
         ], className="image-history-item", id={"type": "image-history-item", "category": "original", "index": len(original_history)})
@@ -366,7 +369,7 @@ def update_images(upload_original, upload_mask, remove_clicks, select_clicks, or
         original_src = upload_original
 
     if ctx_trigger == "upload-mask-image" and upload_mask:
-        img_element = html.Div([ 
+        img_element = html.Div([
             html.Img(src=upload_mask, className="uploaded-image"),
             html.Button("X", className="remove-btn", id={"type": "remove-image", "category": "mask", "index": len(mask_history)})
         ], className="image-history-item", id={"type": "image-history-item", "category": "mask", "index": len(mask_history)})
@@ -403,6 +406,33 @@ def update_images(upload_original, upload_mask, remove_clicks, select_clicks, or
             mask_src = mask_history[idx]["props"]["children"][0]["props"]["src"]
 
     return original_src, original_history, mask_src, mask_history
+
+
+# Callback for segmentation
+@app.callback(
+    Output("segmentation-result-image", "src"),
+    [Input("segmentation-result-button", "n_clicks")],
+    [State("original-image", "src"), State("mask-image", "src")],
+)
+def perform_segmentation(n_clicks, original_src, mask_src):
+    if not n_clicks or not original_src or not mask_src:
+        raise dash.exceptions.PreventUpdate
+
+    # Decode the base64 images
+    original_img = decode_base64_to_image(original_src)
+    mask_img = decode_base64_to_image(mask_src)
+
+    # Perform segmentation (replace this with your actual algorithm)
+    segmentation_result = segmentation_algorithm(original_img, mask_img)
+
+    # Save the result image
+    result_path = "segmentation_result.png"
+    segmentation_result.save(result_path)
+
+    # Encode the result image back to base64 for display
+    encoded_result = encode_image_to_base64(result_path)
+
+    return encoded_result
 
 if __name__ == '__main__':
     app.run_server(debug=True)

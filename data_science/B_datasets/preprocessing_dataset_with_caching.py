@@ -47,7 +47,7 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
                 image, mask = torch.load(cache_path,weights_only=True)
         else:
             image, mask = self.preprocessor.preprocess(image_path, mask_location)
-        if self.use_transforms:
+        if self._use_transforms:
             if self.random_transform_creator is None:
                 raise ValueError("self.random_transform_creator is None. Set it to a RandomFunctionalTransformCreator before using transforms.")
             #concatenate the image and mask so that the same random transform is applied to both
