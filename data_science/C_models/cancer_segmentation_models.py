@@ -1,7 +1,7 @@
 '''
-Wrapper classes for segmentation_models_pytorch models. These classes are used to create the models and specify the output activation function.
+Wrapper classes for segmentation_models_pytorch models. 
 
-
+These classes are used to create the models and specify the output activation function.
 '''
 
 
