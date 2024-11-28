@@ -1,3 +1,13 @@
+'''
+This script is used to run a hyperparameter grid search for the cancer segmentation model.
+
+For each combination of hyperparameters, a training run is executed and the results are logged to mlflow.
+
+Usage: python cancer_hyperparameter_grid_search.py <config_path>
+
+See example_config_json_dict_str for an example of the config file format. Or the data_science\D_training\config_files\cancer_grid_search_example.json
+'''
+
 from data_science.D_training.training_utils.train_cancer import mlflow_training_run, RunParams, TRANSFORM_MAPPING
 import json
 from dataclasses import dataclass
