@@ -24,6 +24,8 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
 
     The idea is this: keep kaggle datasets in their original format. Each dataset class will have a preprocessor that transforms the data into the format that the models expect. Optionally, save
     the preprocessed data to disk.
+
+    Important: Data augmentation is toggled on and off by calling use_transforms() and dont_use_transforms() respectively.
     '''
     def __init__(self, root_dir : str, preprocessor : Preprocessor, cache_dir=None, random_transform_creator : ComposeRandomFunctionalTransformsCreator = None):
         self.root_dir = root_dir
@@ -76,7 +78,9 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
             os.remove(f)
 
     def use_transforms(self):
+        '''Turn on data augmentation. Remember to turn off for validation to get more consistent comparisons between models'''
         self._use_transforms = True
 
     def dont_use_transforms(self):
+        '''Turn off data augmentation'''
         self._use_transforms = False
