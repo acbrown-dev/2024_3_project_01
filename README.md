@@ -1,18 +1,11 @@
-# Breast Cancer Detection and Segmentation Methods
+# A Comparison of Neural Network Architecture Performance for Semantic Breast Cancer Segmentation: An End-to-End Pipeline
 
-This repository is a template for your CMPT 340 course project.
-Replace the title with your project title, and **add a snappy acronym that people remember (mnemonic)**.
-
-Our project involves developing and evaluating image segmentation techniques to accurately detect and segment cancerous regions, which could be adapted to detect lung cancer by applying similar segmentation models to medical imaging data. This approach helps in identifying and isolating areas of concern within lung scans.
+This repository contains code for running a machine learing pipeline that trains image segmentation models. The models are trained to identify cancerous pixels in images from a [breast cancer ultrasound dataset](https://www.kaggle.com/datasets/aryashah2k/breast-ultrasound-images-dataset).
 
 ## Important Links
 
-| [Timesheet](https://google.com) | [Slack channel](https://google.com) | [Project report](https://google.com) |
+| [Timesheet](https://1sfu-my.sharepoint.com/:x:/g/personal/hamarneh_sfu_ca/Ecod3IA05jhHp1KYrYj01wQBK5gpL_jL7p9AC44J8_LUzQ?e=oATHF5) | [Slack channel](https://cmpt340fall2024.slack.com/archives/C07JKF4ND9C) | [Project report](https://www.overleaf.com/1691539153bqkcrzvnxvtj#0040e0) |
 | ------------------------------- | ----------------------------------- | ------------------------------------ |
-
-- Timesheet: Link your timesheet (pinned in your project's Slack channel) where you track per student the time and tasks completed/participated for this project/
-- Slack channel: Link your private Slack project channel.
-- Project report: Link your Overleaf project report document.
 
 ## Video/demo/GIF
 
@@ -43,7 +36,7 @@ for img in imgs:
 
 ### What to find where
 
-Explain briefly what files are found where
+The
 
 ```bash
 repository
@@ -58,54 +51,84 @@ repository
 
 ## 2. Installation
 
-Provide sufficient instructions to reproduce and install your project.
-Provide _exact_ versions, test on CSIL or reference workstations.
+In order to run code in the data science directory please follow these steps
 
-0. Clone this repo:
 
-   ```
-   git clone git@github.com:sfu-cmpt340/2024_3_project_01.git
-   cd 2024_3_project_01
-   ```
+1. Install anaconda [here](https://docs.anaconda.com/anaconda/install/)
 
-1. Install [miniconda](https://docs.anaconda.com/miniconda/)
+2. open the anaconda command prompt (on linux or mac just open the terminal)
 
-2. Run the following:
+3. create a new conda environment
 
-   ```
-   conda env create -n biom -f requirements.yml
-   ```
+    We'll use python 3.11 since pytorch is not yet compatible with newer versions. If we have compatibilit issues with older packages, we can switch to an older version.
 
-3. Activate your virtual environment:
+    ```
+    conda create -n cmpt340 python=3.11 
+    ```
 
-   ```
-   conda activate biom
-   ```
+4. Install our repo as a module
 
-4. To check all installed packages in conda:
 
-   ```
-   conda list
-   ```
+    Navigate to the folder containing setup.py (data_science/) and run the following line in the anaconda prompt
+
+    ```
+    pip install -e .
+    ```
+
+
+5. install required python packages and our repository
+
+
+     Navigate to data_science/A_env_setup
+
+     ```
+     pip install -r requirements.txt
+     ```
 
 <a name="repro"></a>
 
 ## 3. Reproduction
 
-Demonstrate how your work can be reproduced, e.g. the results in your report.
+Run all code with the cmpt340 env active.
 
-```bash
-mkdir tmp && cd tmp
-wget https://yourstorageisourbusiness.com/dataset.zip
-unzip dataset.zip
-conda activate amazing
-python evaluate.py --epochs=10 --data=/in/put/dir
+1. Dataset installation: run download_kaggle_dataset.py
+```
+python download_kaggle_dataset.py [target_directory]
 ```
 
-Data can be found at ...
-Output will be saved in ...
+#### Steps 2 through 4 are only necessary for reproducing our training process, to see our trained example models in action, skip to step 5
 
-<a name="guide"></a>
+2. Perform Hyperparameter tuning
+
+   i. Use example config in data_science/D_training/config_files. Fill out the paths with paths on your system. Run:
+```
+python cancer_hyperparameter_grid_search.py [path_to_config]
+```
+
+   ii. Open mlflow to monitor the experiment. In a terminal, navigate to the directory containing mlruns and run:
+```
+mlflow ui
+```
+
+   iii. Use logged metrics in mlflow to determine optimal hyperparameters
+
+3. Train Final Models
+
+   i. Fill config files for model's of interest. See example config in data_science/D_training/config_files.  Add the optimal hyperparameters identified in step 2 (loss_weights and learning_rate) to the config file for each model Class (architecture).
+
+   For each model run:
+   ``` python cancer_single_run_from_config.py [path_to_config]
+
+4. Copy the trained models from the mlruns directory to data_science/E_compare/final_models/. You can navigate to the artifacts tab of the run for the model in mlflow and copy the path from there.
+
+5. Open the notebook in data_science/E_Compare and run all cells to plot model comparisons.
+
+6. Run app.py in data_science/F_deploy/ to open an interactive webapp that uses our trained models to perform live segmentation.
+
+```
+python app.py
+```
+
 
 ## 4. Guidance
 

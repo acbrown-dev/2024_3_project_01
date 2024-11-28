@@ -1,3 +1,5 @@
+In order to run code in the data science directory please follow these steps
+
 
 1. Install anaconda [here](https://docs.anaconda.com/anaconda/install/)
 
@@ -24,7 +26,7 @@
 5. install required python packages and our repository
 
 
-     Navigate to this folder
+     Navigate to data_science/A_env_setup
 
      ```
      pip install -r requirements.txt
