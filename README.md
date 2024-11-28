@@ -112,6 +112,8 @@ mlflow ui
 
    iii. Use logged metrics in mlflow to determine optimal hyperparameters
 
+   iiii. Optionally use the cancer_segmentation_training.ipynb notebook to do a single run with visualizations of model performance on validation images after each epoch.
+
 3. Train Final Models
 
    i. Fill config files for model's of interest. See example config in data_science/D_training/config_files.  Add the optimal hyperparameters identified in step 2 (loss_weights and learning_rate) to the config file for each model Class (architecture).
