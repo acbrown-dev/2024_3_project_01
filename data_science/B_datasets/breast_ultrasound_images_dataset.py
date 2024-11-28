@@ -22,7 +22,7 @@ class BreastUltrasoundImagesPreprocessor(Preprocessor):
         mask = self.preprocess_masks(masks)
         return image, mask
     
-    def preprocess_image(self, image):
+    def preprocess_image(self, image) -> torch.Tensor:
         image = self._eliminate_extra_channels(image)
         #make images 256x256
         resize_transform = torchvision.transforms.Resize((256,256))
@@ -30,7 +30,7 @@ class BreastUltrasoundImagesPreprocessor(Preprocessor):
         image = image.float() / 255.0
         return image.float()
     
-    def preprocess_masks(self, masks):
+    def preprocess_masks(self, masks) -> torch.Tensor:
         masks = [self._eliminate_extra_channels(mask) for mask in masks]
         mask = self._merge_masks(masks)
         #make images 256x256
@@ -60,7 +60,7 @@ class BreastUltrasoundImagesPreprocessorForCancerSegmentation(BreastUltrasoundIm
     The
     '''
 
-    def preprocess(self, image_path, mask_paths):
+    def preprocess(self, image_path : str, mask_paths : str) -> tuple[torch.Tensor, torch.Tensor]:
         image, mask = super().preprocess(image_path, mask_paths)
         mask = self._convert_mask_to_cancer_segmentation_mask(mask, image_path)
         return image, mask
@@ -97,7 +97,7 @@ class BUIDataset(PreprocessingDatasetWithCaching,ABC):
         self.random_transform_creator = random_transform_creator
 
 
-    def _get_image_and_mask_location(self, idx):
+    def _get_image_and_mask_location(self, idx) -> tuple[str, list[str]]:
         image_path = self.image_paths[idx]
         mask_paths = [path for path in self.mask_paths if os.path.basename(image_path).split(".png")[0] in os.path.basename(path)]
 
@@ -106,10 +106,10 @@ class BUIDataset(PreprocessingDatasetWithCaching,ABC):
     def __len__(self):
         return len(self.image_paths)
     
-    def get_numpy_image(self, idx):
+    def get_numpy_image(self, idx) -> np.ndarray:
         return self[idx][0].squeeze().numpy()
     
-    def get_numpy_mask(self, idx):
+    def get_numpy_mask(self, idx) -> np.ndarray:
         mask = self[idx][1]
         mask = mask.swapaxes(0,1).swapaxes(1,2) #if has 3 channels, move the channel axis to the end
         return mask.squeeze().numpy() # if 1 channel mask, remove the channel axis
