@@ -1,0 +1,14 @@
+channels:
+- conda-forge
+dependencies:
+- python=3.11.10
+- pip<=24.2
+- pip:
+  - mlflow==2.18.0
+  - cloudpickle==3.1.0
+  - data-science==1.0.0
+  - numpy==2.1.2
+  - pandas==2.2.3
+  - segmentation-models-pytorch==0.3.4
+  - torch==2.5.1
+name: mlflow-env
