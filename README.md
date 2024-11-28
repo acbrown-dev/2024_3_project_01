@@ -117,7 +117,9 @@ mlflow ui
    i. Fill config files for model's of interest. See example config in data_science/D_training/config_files.  Add the optimal hyperparameters identified in step 2 (loss_weights and learning_rate) to the config file for each model Class (architecture).
 
    For each model run:
-   ``` python cancer_single_run_from_config.py [path_to_config]
+   ``` 
+   python cancer_single_run_from_config.py [path_to_config]
+   ```
 
 4. Copy the trained models from the mlruns directory to data_science/E_compare/final_models/. You can navigate to the artifacts tab of the run for the model in mlflow and copy the path from there.
 
