@@ -3,7 +3,7 @@
 This folder contains scripts and notebooks for training our models. The two main scripts that are part of our pipeline are cancer_hyperparameter_grid_search.py and cancer_single_run_from_config.py.
 
 The models we are comparing come from the [Segmenation Model Pytorch](https://github.com/qubvel-org/segmentation_models.pytorch) library. We've created wrapper classes for them that specify fixed parameters and for the multiclass models, fixes a bug related to a pytorch change.
-
+```
 D_training
 ├── config_files                                #config files for scripts
 ├── datasets                                    #suggested storage for raw data, optional
@@ -13,7 +13,7 @@ D_training
 ├── cancer_segmentation_training.ipynb
 ├── cancer_single_run_from_config.py
 ├── simple_tumour_training.ipynb
-
+```
 ### cancer_hyperparameter_grid_search.py
 Performs a training run for every combination of the hyperparameters specified in its config files. Logs results to mlflow
 for later analysis.
