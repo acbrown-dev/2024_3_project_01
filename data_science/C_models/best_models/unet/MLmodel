@@ -1,0 +1,27 @@
+artifact_path: model_new_best_epoch78
+flavors:
+  python_function:
+    config:
+      device: null
+    data: data
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pytorch
+    pickle_module_name: mlflow.pytorch.pickle_module
+    python_version: 3.11.10
+  pytorch:
+    code: null
+    model_data: data
+    pytorch_version: 2.5.1+cu121
+mlflow_version: 2.18.0
+model_size_bytes: 269576006
+model_uuid: afa2e23ee81a467194eee4e26e9f078f
+run_id: 8408c813128e4bdba6c94b82c2d77e84
+signature:
+  inputs: '[{"name": "ultrasound_image", "type": "tensor", "tensor-spec": {"dtype":
+    "float32", "shape": [1, 1, 256, 256]}}]'
+  outputs: '[{"name": "mask", "type": "tensor", "tensor-spec": {"dtype": "float32",
+    "shape": [1, 3, 256, 256]}}]'
+  params: null
+utc_time_created: '2024-11-25 11:09:55.466547'
