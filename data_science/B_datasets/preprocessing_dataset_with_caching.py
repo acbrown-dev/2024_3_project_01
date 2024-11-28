@@ -78,7 +78,9 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
             os.remove(f)
 
     def use_transforms(self):
+        '''Turn on data augmentation. Remember to turn off for validation to get more consistent comparisons between models'''
         self._use_transforms = True
 
     def dont_use_transforms(self):
+        '''Turn off data augmentation'''
         self._use_transforms = False
