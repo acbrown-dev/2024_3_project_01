@@ -25,6 +25,9 @@
 # Feel free to modify this file to suit your needs.
 ---
 x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile
   image: ${AIRFLOW_IMAGE_NAME:-apache/airflow:2.10.2}
   # build: .
   env_file:
@@ -40,7 +43,8 @@ x-airflow-common: &airflow-common
     - ${AIRFLOW_PROJ_DIR:-.}/data_engineer/plugins:/opt/airflow/plugins
     - ${AIRFLOW_PROJ_DIR:-.}/data_engineer/tests:/opt/airflow/tests
     - ${AIRFLOW_PROJ_DIR:-.}/data_engineer/utils:/opt/airflow/utils
-    - ./requirements.yml:/opt/airflow/requirements.yml
+    - ${AIRFLOW_PROJ_DIR:-.}/kaggle.json:/home/airflow/.config/kaggle/kaggle.json
+    - ./requirements.txt:/opt/airflow/requirements.txt
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on: &airflow-common-depends-on
     postgres:
@@ -54,9 +58,12 @@ services:
     environment:
       POSTGRES_USER: airflow
       POSTGRES_PASSWORD: airflow
-      POSTGRES_DB: airflow
+      POSTGRES_DB: kaggle_airflow
+      POSTGRES_PORT: 9876
     volumes:
       - postgres-db-volume:/var/lib/postgresql/data
+    ports:
+      - "9876:9876"
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "airflow"]
       interval: 10s
@@ -66,8 +73,8 @@ services:
 
   redis:
     image: redis:latest
-    expose:
-      - 6379
+    ports:
+      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -75,6 +82,13 @@ services:
       retries: 50
       start_period: 30s
     restart: always
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    # yamllint disable rule:line-length
+    command: -c "pip install -r /opt/airflow/requirements.txt && airflow db init && airflow db upgrade && airflow users create --username admin --firstname admin --lastname admin --role Admin --email airflow@airflow.com --password admin"
+    restart: "no"
 
   airflow-webserver:
     <<: *airflow-common
@@ -111,13 +125,6 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
-
-  airflow-init:
-    <<: *airflow-common
-    entrypoint: /bin/bash
-    # yamllint disable rule:line-length
-    command: -c "pip install -r /opt/airflow/requirements.yml && airflow db init && airflow db upgrade && airflow users create --username admin --firstname admin --lastname admin --role Admin --email airflow@airflow.com --password admin"
-    restart: "no"
 
 volumes:
   postgres-db-volume:

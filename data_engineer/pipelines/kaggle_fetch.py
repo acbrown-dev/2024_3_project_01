@@ -2,18 +2,27 @@ import os
 import json
 import zipfile
 import time
-from kaggle.api.kaggle_api_extended import KaggleApi;
+from kaggle.api.kaggle_api_extended import KaggleApi
+import sys
+from pathlib import Path
+import shutil
+import s3fs
 
-HOME_DIR = '../../.'
+# TODO: Get rid of this after dag is created
+sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-try:
-    os.mkdir(os.path.join(HOME_DIR, 'data_engineer/data/test'))
-except FileExistsError:
-    print("Directory ./test already exists")
+from utils.constants import SAVE_DIR, BATCH_SIZE, DATASET_SLUG, AWS_BUCKET_NAME
+from etls.aws_etl import connect_to_s3, create_bucket, upload_to_s3
 
-BATCH_SIZE = 5
-DATASET_SLUG = 'aryashah2k/breast-ultrasound-images-dataset'
-SAVE_DIR = os.path.join(HOME_DIR, 'data_engineer/data/test')
+
+
+
+# try:
+#     os.mkdir(path=SAVE_DIR)
+# except FileExistsError:
+#     print("Directory ./test already exists")
+
+
 
 api = KaggleApi()
 api.authenticate()
@@ -27,9 +36,10 @@ def fetch_metadata():
     first_file_name = ''
 
     # page_size = # of files grabbed from a page
-    page_size = 200
+    page_size = BATCH_SIZE
     i = 0
-    while True:
+    # TODO: CHANGE THIS TO TRUE WHEN DONE
+    while i < 1:
         dataset_files = api.dataset_list_files(DATASET_SLUG, page_token=page_token, page_size=page_size)
         page_token = dataset_files.nextPageToken
         if(i == 0):
@@ -50,12 +60,17 @@ def fetch_metadata():
 
 # Used to download given file_names in a batch
 def download_batch(file_names):
+    s3 = connect_to_s3()
+    create_bucket(s3, AWS_BUCKET_NAME)
     for file_name in file_names:
         path = file_name.split("/")
         # Get the name of the directory + subdirectory(malign, normal, etc.)
         directory = SAVE_DIR
         for i in range(0, len(path) - 1):
-                directory +=  ("/" + path[i])
+                if i == 0:
+                    directory +=   path[i]
+                else:
+                    directory += "/" + path[i]
 
         # Create directory, if it does not exist
         try:
@@ -64,15 +79,39 @@ def download_batch(file_names):
             time.sleep(0)
             # print(f"Subdirectory {directory} already exists.")
 
-        # Name of file
-        name = path[-1]
 
-        # print(f"Downloading {file_names}...")
-        # api.dataset_download_file(DATASET_SLUG, file_name, directory)
+        # Downloading batch
+        api.dataset_download_file(DATASET_SLUG, file_name, path=str(os.path.dirname(__file__)))
+
+        # Uploading to s3
+        ############
+        # TODO: MOVE DOWN
+        last_part_of_name = file_name.split("/")[-1].replace(" ", "%20")#e.g. bengign%101...
+        first_part_of_name = last_part_of_name.split("%20")[0] #e.g. benging
+        print(f"first: {first_part_of_name}, last: {last_part_of_name}")
+        time.sleep(10)
+        # while not os.path.exists(last_part_of_name):
+        #     print("waiting...")
+        if os.path.exists(last_part_of_name):
+            print("IT EXISTS")
+        else:
+            print(f"IT DOES NOT EXIST {last_part_of_name}")
+        #########
+
+        upload_to_s3(s3, last_part_of_name, AWS_BUCKET_NAME, f"/{first_part_of_name}/{last_part_of_name}")
+
+
+        # # Deleting locally
+        try:
+            os.remove(last_part_of_name)
+            print(f"Removed {last_part_of_name}")
+        except FileNotFoundError:
+            print(f"{last_part_of_name} was not found (could not remove).")
 
 # Used to decompress .zip batches that are downloaded
 def decompress_files():
     for file in os.listdir(SAVE_DIR):
+        print(f"this is what is in {SAVE_DIR}: {file}.")
         if file.endswith(".zip"):
             file_path = os.path.join(SAVE_DIR, file)
             with zipfile.ZipFile(file_path, 'r') as zip_ref:
