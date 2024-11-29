@@ -98,6 +98,7 @@ python download_kaggle_dataset.py [target_directory]
 
 #### Steps 2 through 4 are only necessary for reproducing our training process, to see our trained example models in action, skip to step 5
 
+
 2. Perform Hyperparameter tuning
 
    i. Use example config in data_science/D_training/config_files. Fill out the paths with paths on your system. Run:
