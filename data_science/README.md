@@ -1,7 +1,7 @@
 # Data Science
 
 This is where we define our model architectures and our training procedures.
-
+```
 data_science/
     README.md
     preprocessing/
@@ -19,5 +19,4 @@ data_science/
         README.md
         requirements.txt
         setup.py
-
-
+```

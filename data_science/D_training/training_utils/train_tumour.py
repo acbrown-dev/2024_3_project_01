@@ -28,6 +28,8 @@ Put those two functions in a loop to train a model. See simple_tumour_training.i
 '''
 
 
+
+
 class PredictionUpdatedMetric(EpochMetric, ABC):
     def _update(self,prediction, mask):
         super()._update(prediction, mask)
@@ -126,16 +128,23 @@ class MedianLoss(SingleValueUpdatedMetric):
 
     def is_better_than(self, other_metric):
         return self.value < other_metric.value
+    
+
+def is_tumour_mask(mask, threshold_pixels):
+    if torch.sum(mask) >= threshold_pixels:
+        return True
+    return False
 
 class TPR(PredictionUpdatedMetric):
     '''
     TPR for detection of tumours. If an image contains a tumour, how often are any tumour pixels detected?
     
     '''
-    def __init__(self):
+    def __init__(self, detection_threshold_num_pixels=1):
         super().__init__()
         self.true_positives = 0
         self.total_positive_images = 0
+        self.detection_threshold_num_pixels = detection_threshold_num_pixels
 
     @property
     def value(self):
@@ -144,21 +153,25 @@ class TPR(PredictionUpdatedMetric):
         return self.true_positives / self.total_positive_images
     
     def _update(self, output : torch.Tensor, mask : torch.Tensor):
-        if torch.any(mask == 1):
+        if torch.any(mask == 1): #the masks are binary, so we can just check if any pixel is a tumour pixel. Benging and malignant masks always have at least one tumour pixel.
             self.total_positive_images += 1
-            self.true_positives += torch.any(output == 1).item()
+            if is_tumour_mask(output, self.detection_threshold_num_pixels):
+                self.true_positives += 1
 
     def is_better_than(self, other_metric):
         return self.value > other_metric.value
+    
+
 
 class FPR(PredictionUpdatedMetric):
     '''
     FPR for detection of tumours. If an image does not contain a tumour, how often are tumour pixels detected?
     '''
-    def __init__(self):
+    def __init__(self, detection_threshold_num_pixels=1):
         super().__init__()
         self.false_positives = 0
         self.total_negative_images = 0
+        self.detection_threshold_num_pixels = detection_threshold_num_pixels
 
     @property
     def value(self):
@@ -167,9 +180,10 @@ class FPR(PredictionUpdatedMetric):
         return self.false_positives / self.total_negative_images
     
     def _update(self, output : torch.Tensor, mask : torch.Tensor):
-        if not torch.any(mask == 1):
+        if torch.all(mask == 0): #the masks are binary, so we can just check if any pixel is a tumour pixel. Benging and malignant masks always have at least one tumour pixel. normal masks have no tumour pixels.
             self.total_negative_images += 1
-            self.false_positives += torch.any(output == 1).item()
+            if is_tumour_mask(output, self.detection_threshold_num_pixels):
+                self.false_positives += 1
 
     def is_better_than(self, other_metric):
         return self.value < other_metric.value

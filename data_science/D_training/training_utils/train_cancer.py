@@ -7,7 +7,7 @@ import bisect
 from data_science.D_training.training_utils.epoch_metric import EpochMetric, EpochSummary
 from data_science.D_training.training_utils.train_tumour import MeanIOU, PixelAccuracy, MeanLoss, MedianLoss, TPR, FPR, SingleValueUpdatedMetric, PredictionUpdatedMetric
 from data_science.B_datasets.breast_ultrasound_images_dataset import CancerMaskChannels
-from typing import Type
+from typing import Type, Callable
 import mlflow
 from data_science.D_training.training_utils.mlflow_utils import mlflow_log_run_params, mlflow_log_metrics, mlflow_log_best_metrics, any_metrics_improved, save_model
 from data_science.D_training.training_utils.random_functional_transforms import ComposeRandomFunctionalTransformsCreator, RandomHorizontalFlipCreator, RandomVerticalFlipCreator, RandomRotationCreator
@@ -17,7 +17,9 @@ import torch.optim as optim
 from data_science.D_training.training_utils.splitting_procedure import split_dataset
 from dataclasses import dataclass, asdict
 import importlib
-
+import warnings
+import pandas as pd
+warnings.filterwarnings("ignore")
 '''
 Functions and classes to be used in training cancer segmentation models.
 
@@ -53,14 +55,14 @@ def create_multiclass_metric(metric_class : PredictionUpdatedMetric, class_idx, 
 
 # These could all be calculated from a confusion matrix. Would simplify things to have a single metric (ConfusionMatrixTable) that can calculate all of these.
 
-BenignMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.BENIGN, 3)
-MalignantMeanIOU : Type[MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.MALIGNANT, 3)
+BenignMeanIOU : Callable[...,MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.BENIGN, 3)
+MalignantMeanIOU : Callable[...,MeanIOU] = create_multiclass_metric(MeanIOU, CancerMaskChannels.MALIGNANT, 3)
 
-BenignTPR : Type[TPR] = create_multiclass_metric(TPR, CancerMaskChannels.BENIGN, 3)
-MalignantTPR : Type[TPR] = create_multiclass_metric(TPR, CancerMaskChannels.MALIGNANT, 3)
+BenignTPR : Callable[...,TPR] = create_multiclass_metric(TPR, CancerMaskChannels.BENIGN, 3)
+MalignantTPR : Callable[...,TPR] = create_multiclass_metric(TPR, CancerMaskChannels.MALIGNANT, 3)
 
-BenignFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.BENIGN, 3)
-MalignantFPR : Type[FPR] = create_multiclass_metric(FPR, CancerMaskChannels.MALIGNANT, 3)
+BenignFPR : Callable[...,FPR] = create_multiclass_metric(FPR, CancerMaskChannels.BENIGN, 3)
+MalignantFPR : Callable[...,FPR] = create_multiclass_metric(FPR, CancerMaskChannels.MALIGNANT, 3)
 
 
 
@@ -72,13 +74,13 @@ class CancerEpochSummary(EpochSummary):
 
     I just wanted this so that we didn't have to unpack a bunch of variables from validate, and so that we could have autocomplete in other files.
     '''
-    def __init__(self):
+    def __init__(self, detection_threshold_num_pixels=1):
         self.benign_mean_iou = BenignMeanIOU()
         self.malignant_mean_iou = MalignantMeanIOU()
-        self.benign_tpr = BenignTPR()
-        self.malignant_tpr = MalignantTPR()
-        self.benign_fpr = BenignFPR()
-        self.malignant_fpr = MalignantFPR()
+        self.benign_tpr = BenignTPR(detection_threshold_num_pixels=detection_threshold_num_pixels)
+        self.malignant_tpr = MalignantTPR(detection_threshold_num_pixels=detection_threshold_num_pixels)
+        self.benign_fpr = BenignFPR(detection_threshold_num_pixels=detection_threshold_num_pixels)
+        self.malignant_fpr = MalignantFPR(detection_threshold_num_pixels=detection_threshold_num_pixels)  
         self.pixel_accuracy = PixelAccuracy()
 
 
@@ -146,12 +148,12 @@ def train(model, train_loader, criterion, optimizer, device) -> MeanLoss:
     
     return running_loss
 
-def validate(model, val_loader, criterion, device) -> CancerEpochSummary:
+def validate(model, val_loader, criterion, device, detection_threshold_num_pixels=1) -> CancerEpochSummary:
     '''
     Validation loop for a single epoch.
     '''
     model.eval()
-    metrics = CancerEpochSummary()
+    metrics = CancerEpochSummary(detection_threshold_num_pixels)
     with torch.no_grad():
         for images, masks, _ in val_loader:
             images : torch.Tensor
@@ -242,8 +244,8 @@ def get_file_names(subset : torch.utils.data.Subset):
     return [subset.dataset.image_paths[idx] for idx in subset.indices]
 
 
-def mlflow_training_run(run_params: RunParams, dataset, mlruns_dir):
-    train_subset, val_subset, test_subset = split_dataset(dataset)
+def mlflow_training_run(run_params: RunParams, train_subset, val_subset, mlruns_dir):
+    
 
     train_loader = torch.utils.data.DataLoader(train_subset, batch_size=4, shuffle=True)
     val_loader = torch.utils.data.DataLoader(val_subset, batch_size=4, shuffle=True)
@@ -269,16 +271,17 @@ def mlflow_training_run(run_params: RunParams, dataset, mlruns_dir):
         transform_creator = ComposeRandomFunctionalTransformsCreator(
             transform_creators=[TRANSFORM_MAPPING[transform] for transform in run_params.transforms]
         )
-
-    random_transform_creator = transform_creator
-    dataset.random_transform_creator = random_transform_creator
+        random_transform_creator = transform_creator
+        train_subset.dataset.random_transform_creator = random_transform_creator
     # dataset.random_transform_creator = None
     run_name = f'{run_params.model_class.split(".")[-1]}_{run_params.encoder_name}_lr_{run_params.learning_rate}_loss_weights_{run_params.loss_weights}'
     with mlflow.start_run(run_name=run_name):
         mlflow_log_run_params(asdict(run_params))
-        mlflow.log_text(str(get_file_names(train_subset)),"train_files.txt")
-        for epoch in range(num_epochs):
+        mlflow.log_table(pd.DataFrame(dict(filenames =get_file_names(train_subset))), artifact_file='train_files.json')
+        for epoch in tqdm(range(num_epochs)):
+            train_subset.dataset.use_transforms()
             train_loss = train(model, train_loader, criterion, optimizer, device)
+            train_subset.dataset.dont_use_transforms()
             validation_metrics = validate(model, val_loader, criterion, device)
             mlflow_log_metrics({'train_loss': train_loss.value}, step=epoch)
             mlflow_log_metrics(validation_metrics.as_dict(), step=epoch)

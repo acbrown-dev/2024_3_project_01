@@ -1,16 +1,30 @@
+'''
+This script is used to run a hyperparameter grid search for the cancer segmentation model.
+
+For each combination of hyperparameters, a training run is executed and the results are logged to mlflow.
+
+Usage: python cancer_hyperparameter_grid_search.py <config_path>
+
+See example_config_json_dict_str for an example of the config file format. Or the data_science\D_training\config_files\cancer_grid_search_example.json
+'''
+
 from data_science.D_training.training_utils.train_cancer import mlflow_training_run, RunParams, TRANSFORM_MAPPING
 import json
 from dataclasses import dataclass
 import sys
 from data_science.B_datasets.breast_ultrasound_images_dataset import CancerBUIDataset
 from tqdm import tqdm
+import warnings
+from data_science.D_training.training_utils.splitting_procedure import split_dataset
+# Suppress all warnings
+warnings.filterwarnings("ignore")
 
 @dataclass
 class HyperparameterGridSearchConfig:
     benign_loss_weight_range : list[float]
     malignant_loss_weight_range : list[float] #start, stop, step
     learning_rates: list[float]
-    fixed_params: dict #RunParams
+    fixed_params: RunParams #RunParams
     encoder_names: list[str]
     dataset_path: str
     cache_dir: str
@@ -46,7 +60,7 @@ example_config_json_dict_str = '''{
 }
 '''
 
-def run_grid_search(config: HyperparameterGridSearchConfig, dataset, mlruns_dir):
+def run_grid_search(config: HyperparameterGridSearchConfig, train_subset, validation_subset, mlruns_dir):
     for benign_loss_weight in tqdm(range(*config.benign_loss_weight_range)):
         for malignant_loss_weight in tqdm(range(*config.malignant_loss_weight_range)):
             for learning_rate in tqdm(config.learning_rates):
@@ -55,7 +69,8 @@ def run_grid_search(config: HyperparameterGridSearchConfig, dataset, mlruns_dir)
                     fixed_params["loss_weights"] = [1, benign_loss_weight, malignant_loss_weight]
                     fixed_params["learning_rate"] = learning_rate
                     fixed_params["encoder_name"] = encoder_name
-                    mlflow_training_run(RunParams(**fixed_params), dataset,mlruns_dir)
+                
+                    mlflow_training_run(RunParams(**fixed_params), train_subset, validation_subset, mlruns_dir)
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
@@ -66,9 +81,11 @@ if __name__ == "__main__":
         config = json.load(f)
     config = HyperparameterGridSearchConfig(**config)
 
-    dataset = CancerBUIDataset(config.dataset_path, cache_dir=config.cache_dir)
+    dataset = CancerBUIDataset(config.dataset_path)
+    dataset.clear_cache()
+    
+    train_subset, validation_subset, _ = split_dataset(dataset)
 
 
-
-    run_grid_search(config,dataset,config.mlruns_dir)
-
+    run_grid_search(config,train_subset,validation_subset,config.mlruns_dir)
+    dataset.clear_cache()

@@ -1,6 +1,10 @@
+'''
+Wrapper classes for segmentation_models_pytorch models. 
+
+These classes are used to create the models and specify the output activation function.
+'''
 import segmentation_models_pytorch as smp
 import torch.nn as nn
-
 
 class FPNModel(smp.FPN):
     def __init__(self,encoder_name="resnet152", in_channels=1, classes=3,  encoder_depth=5):
