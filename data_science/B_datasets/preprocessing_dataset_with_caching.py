@@ -38,26 +38,32 @@ class PreprocessingDatasetWithCaching(Dataset,ABC):
     def __getitem__(self, idx) -> tuple[torch.Tensor, torch.Tensor, object]:
         #image_and_mask_location is left general in case different datasets have different ways of storing the image and mask location
         image_path, mask_location = self._get_image_and_mask_location(idx)
+        #if cache_dir is set, go through caching logic
         if self.cache_dir is not None:
             if not os.path.exists(self.cache_dir):
                 os.makedirs(self.cache_dir)
             cache_path = f'{self.cache_dir}/{idx}.pt'
+            #if the image is not in the cache, preprocess the image and mask and save it to the cache
             if not os.path.exists(cache_path):
                 image, mask = self.preprocessor.preprocess(image_path, mask_location)
                 torch.save((image, mask), cache_path)
+            #if the image is in the cache, load it from the cache
             else:
                 image, mask = torch.load(cache_path,weights_only=True)
         else:
+        #if no cache, preprocess the image and mask
             image, mask = self.preprocessor.preprocess(image_path, mask_location)
         if self._use_transforms:
             if self.random_transform_creator is None:
                 raise ValueError("self.random_transform_creator is None. Set it to a RandomFunctionalTransformCreator before using transforms.")
-            #concatenate the image and mask so that the same random transform is applied to both
             transform = self.random_transform_creator.create_transform()
             image = transform(image)
             mask = transform(mask)
             mask = self.fix_multi_channel_mask(mask)
         return image, mask, image_path
+    
+
+
     
     def fix_multi_channel_mask(self, mask):
         '''Rotation transform can leave mask with pixels with 0's for all channels. Background pixels should have 1 for the first channel and 0 for the rest. This function fixes that.'''
