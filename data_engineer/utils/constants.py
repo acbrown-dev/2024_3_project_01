@@ -6,7 +6,7 @@ parser.read(os.path.join(os.path.dirname(__file__), '../config/config.conf'))
 HOME_DIR = '../.'
 
 SAVE_DIR = 'data/'
-BATCH_SIZE = 10
+BATCH_SIZE = 200
 DATASET_SLUG = 'aryashah2k/breast-ultrasound-images-dataset'
 
 # AWS
