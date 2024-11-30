@@ -38,8 +38,7 @@ def fetch_metadata():
     # page_size = # of files grabbed from a page
     page_size = BATCH_SIZE
     i = 0
-    # TODO: CHANGE THIS TO TRUE WHEN DONE
-    while i < 1:
+    while True:
         dataset_files = api.dataset_list_files(DATASET_SLUG, page_token=page_token, page_size=page_size)
         page_token = dataset_files.nextPageToken
         if(i == 0):
@@ -62,7 +61,9 @@ def fetch_metadata():
 def download_batch(file_names):
     s3 = connect_to_s3()
     create_bucket(s3, AWS_BUCKET_NAME)
+    file_i = 0
     for file_name in file_names:
+
         path = file_name.split("/")
         # Get the name of the directory + subdirectory(malign, normal, etc.)
         directory = SAVE_DIR
@@ -81,32 +82,58 @@ def download_batch(file_names):
 
 
         # Downloading batch
-        api.dataset_download_file(DATASET_SLUG, file_name, path=str(os.path.dirname(__file__)))
+        retry = 0
+        downloaded = False
+        while retry < 3:
+            try:
+                # api.dataset_download_file(DATASET_SLUG, file_name, path=str(os.path.dirname(__file__)))
+                print(f"Downloaded file {file_i}")
+                downloaded = True
+                break
+                # time.sleep(1)
+            except Exception as e:
+                print(f"Error: there was an exception ({type(e)}: {e} with {file_name}")
+                retry +=1
+                time.sleep(2)
+                if(retry == 3):
+                    downloaded = False
+                    break
+
+        file_i = file_i + 1
+
+        if not downloaded:
+            continue
+
 
         # Uploading to s3
         ############
-        # TODO: MOVE DOWN
-        last_part_of_name = file_name.split("/")[-1].replace(" ", "%20")#e.g. bengign%101...
-        first_part_of_name = last_part_of_name.split("%20")[0] #e.g. benging
+
+        last_part_of_name = file_name.split("/")[-1]#e.g. bengign 101...
+        first_part_of_name = last_part_of_name.split(" ")[0] #e.g. benging
         print(f"first: {first_part_of_name}, last: {last_part_of_name}")
-        time.sleep(10)
-        # while not os.path.exists(last_part_of_name):
-        #     print("waiting...")
-        if os.path.exists(last_part_of_name):
-            print("IT EXISTS")
-        else:
-            print(f"IT DOES NOT EXIST {last_part_of_name}")
+
+        downloaded_file_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), file_name)
+        print(f"THIS IS THE FILE NAME {downloaded_file_path}")
+
+        while not os.path.exists(downloaded_file_path):
+            print(f"File does not exists: {downloaded_file_path}")
+        # else:
+        #     print(f"File does not exist: {downloaded_file_path}")
+        # if os.path.exists(last_part_of_name):
+        #     print("IT EXISTS")
+        # else:
+        #     print(f"IT DOES NOT EXIST {last_part_of_name}")
         #########
 
-        upload_to_s3(s3, last_part_of_name, AWS_BUCKET_NAME, f"/{first_part_of_name}/{last_part_of_name}")
+        upload_to_s3(s3, downloaded_file_path, AWS_BUCKET_NAME, f"/{first_part_of_name}/{last_part_of_name}")
 
 
         # # Deleting locally
         try:
-            os.remove(last_part_of_name)
-            print(f"Removed {last_part_of_name}")
+            os.remove(downloaded_file_path)
+            print(f"Removed {downloaded_file_path}")
         except FileNotFoundError:
-            print(f"{last_part_of_name} was not found (could not remove).")
+            print(f"{downloaded_file_path} was not found (could not remove).")
 
 # Used to decompress .zip batches that are downloaded
 def decompress_files():
@@ -124,11 +151,13 @@ def fetch_data():
     print(total_files)
 
     # Downloading and decompressing batches 
+    api.dataset_download_files(DATASET_SLUG, path=str(os.path.dirname(__file__)), unzip=True)
     for i in range(0, total_files, BATCH_SIZE):
         batch_files = all_files[i:i+BATCH_SIZE]
         print(f"Ingesting batch: {batch_files}")
         download_batch(batch_files)
-        decompress_files()
+        # decompress_files()
+
 
     # Finished
     print(f"All data successfully downloaded and decompressed in {SAVE_DIR}")
