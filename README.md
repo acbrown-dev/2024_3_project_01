@@ -95,7 +95,7 @@ Run all code with the cmpt340 env active.
 
 ### Docker
 
-If you do not already have docker in your local machine, please ensure you download and run the relevant docker application by following the instructions given [here]([url](https://docs.docker.com/desktop/))
+If you do not already have docker in your local machine, please ensure you download and run the relevant docker application by following the instructions given here https://docs.docker.com/desktop/
 
 Note: The Data Engineering side of the project is fully containerized using Docker, thus, the setup is very easy to go through. Make sure to do the following:
 
