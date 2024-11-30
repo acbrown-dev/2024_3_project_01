@@ -10,17 +10,6 @@ This repository contains code for running a machine learing pipeline that trains
 ## Video/demo/GIF
 
 [Demo Video](https://youtu.be/mNO0_OkNn4k)
-## Table of Contents
-
-1. [Demo](#demo)
-
-2. [Installation](#installation)
-
-3. [Reproducing this project](#repro)
-
-4. [Guidance](#guide)
-
-<a name="demo"></a>
 
 
 ### What to find where
