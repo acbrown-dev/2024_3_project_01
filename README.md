@@ -76,7 +76,7 @@ In order to run code in the data science directory please follow these steps
     ```
 
 
-5. install required python packages and our repository
+5. install required python packages
 
 
      Navigate to data_science/A_env_setup
@@ -84,6 +84,10 @@ In order to run code in the data science directory please follow these steps
      ```
      pip install -r requirements.txt
      ```
+6. Download our Best Performing Models from the [Google Drive Link](https://drive.google.com/drive/folders/1oq5Y70B-hUBoQYzLNGpVHZSU_SgME9en?usp=sharing)
+
+Save this folder in data_science/C_models/best_models to ensure the dashboard works in the later step.
+
 
 <a name="repro"></a>
 
