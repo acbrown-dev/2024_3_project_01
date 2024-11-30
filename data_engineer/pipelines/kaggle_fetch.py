@@ -8,19 +8,11 @@ from pathlib import Path
 import shutil
 import s3fs
 
-# TODO: Get rid of this after dag is created
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from utils.constants import SAVE_DIR, BATCH_SIZE, DATASET_SLUG, AWS_BUCKET_NAME
 from etls.aws_etl import connect_to_s3, create_bucket, upload_to_s3
 
-
-
-
-# try:
-#     os.mkdir(path=SAVE_DIR)
-# except FileExistsError:
-#     print("Directory ./test already exists")
 
 
 
@@ -35,7 +27,6 @@ def fetch_metadata():
     page_token = None
     first_file_name = ''
 
-    # page_size = # of files grabbed from a page
     page_size = BATCH_SIZE
     i = 0
     while True:
@@ -86,11 +77,9 @@ def download_batch(file_names):
         downloaded = False
         while retry < 3:
             try:
-                # api.dataset_download_file(DATASET_SLUG, file_name, path=str(os.path.dirname(__file__)))
                 print(f"Downloaded file {file_i}")
                 downloaded = True
                 break
-                # time.sleep(1)
             except Exception as e:
                 print(f"Error: there was an exception ({type(e)}: {e} with {file_name}")
                 retry +=1
@@ -106,8 +95,6 @@ def download_batch(file_names):
 
 
         # Uploading to s3
-        ############
-
         last_part_of_name = file_name.split("/")[-1]#e.g. bengign 101...
         first_part_of_name = last_part_of_name.split(" ")[0] #e.g. benging
         print(f"first: {first_part_of_name}, last: {last_part_of_name}")
@@ -117,18 +104,11 @@ def download_batch(file_names):
 
         while not os.path.exists(downloaded_file_path):
             print(f"File does not exists: {downloaded_file_path}")
-        # else:
-        #     print(f"File does not exist: {downloaded_file_path}")
-        # if os.path.exists(last_part_of_name):
-        #     print("IT EXISTS")
-        # else:
-        #     print(f"IT DOES NOT EXIST {last_part_of_name}")
-        #########
 
         upload_to_s3(s3, downloaded_file_path, AWS_BUCKET_NAME, f"/{first_part_of_name}/{last_part_of_name}")
 
 
-        # # Deleting locally
+        # Deleting locally
         try:
             os.remove(downloaded_file_path)
             print(f"Removed {downloaded_file_path}")
@@ -156,7 +136,6 @@ def fetch_data():
         batch_files = all_files[i:i+BATCH_SIZE]
         print(f"Ingesting batch: {batch_files}")
         download_batch(batch_files)
-        # decompress_files()
 
 
     # Finished
