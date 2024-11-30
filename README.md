@@ -35,16 +35,10 @@ for img in imgs:
 
 ### What to find where
 
-The
+The Project is Split into two main pipelines:
 
-```bash
-repository
-├── src                          ## source code of the package itself
-├── scripts                      ## scripts, if needed
-├── docs                         ## If needed, documentation
-├── README.md                    ## You are here
-├── requirements.yml             ## If you use conda
-```
+* The data science pipeline where we train, compare and deploy our models. See data_science folder and it's README.md.
+* The data engineering pipeline where we set up infrastructure for retrieving and storing data.
 
 <a name="installation"></a>
 
