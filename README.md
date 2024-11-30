@@ -22,27 +22,17 @@ This repository contains code for running a machine learing pipeline that trains
 
 <a name="demo"></a>
 
-## 1. Example demo
-
-A minimal example to showcase your work
-
-```python
-from amazing import amazingexample
-imgs = amazingexample.demo()
-for img in imgs:
-    view(img)
-```
 
 ### What to find where
 
 The Project is Split into two main pipelines:
 
 * The data science pipeline where we train, compare and deploy our models. See data_science folder and it's README.md.
-* The data engineering pipeline where we set up infrastructure for retrieving and storing data.
+* The data engineering pipeline where we set up infrastructure for retrieving and storing data. See data_engineer folder.
 
 <a name="installation"></a>
 
-## 2. Installation
+## 1. Installation
 
 In order to run code in the data science directory please follow these steps
 
@@ -84,7 +74,7 @@ Save this folder in data_science/C_models/best_models to ensure the dashboard wo
 
 <a name="repro"></a>
 
-## 3. Reproduction
+## 2. Reproduction
 
 Run all code with the cmpt340 env active.
 
@@ -163,17 +153,3 @@ mlflow ui
 ```
 python app.py
 ```
-
-
-## 4. Guidance
-
-- Use [git](https://git-scm.com/book/en/v2)
-  - Do NOT use history re-editing (rebase)
-  - Commit messages should be informative:
-    - No: 'this should fix it', 'bump' commit messages
-    - Yes: 'Resolve invalid API call in updating X'
-  - Do NOT include IDE folders (.idea), or hidden files. Update your .gitignore where needed.
-  - Do NOT use the repository to upload data
-- Use [VSCode](https://code.visualstudio.com/) or a similarly powerful IDE
-- Use [Copilot for free](https://dev.to/twizelissa/how-to-enable-github-copilot-for-free-as-student-4kal)
-- Sign up for [GitHub Education](https://education.github.com/)
