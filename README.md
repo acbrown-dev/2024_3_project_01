@@ -9,8 +9,7 @@ This repository contains code for running a machine learing pipeline that trains
 
 ## Video/demo/GIF
 
-Record a short video (1:40 - 2 minutes maximum) or gif or a simple screen recording or even using PowerPoint with audio or with text, showcasing your work.
-
+[Demo Video](https://youtu.be/mNO0_OkNn4k)
 ## Table of Contents
 
 1. [Demo](#demo)
