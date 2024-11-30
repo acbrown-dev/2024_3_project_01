@@ -123,7 +123,9 @@ Click etl_kaggle_pipeline
 
 Which is set to run monthly, so please ensure that you ```docker-compose down``` after completing the inspection of the project
 
+
 #### NOTE regarding API keys: We have uploaded to this Github, fully aware of the potential security risks, the API keys needed to access both the Kaggle API and the AWS S3 API. As per the latter, as it does cost money to upload, and download, to S3, we will be removing, after a few days, accessibility to S3 through the given API key. So, if it is not crucial to the grading of the assignment, we appreciate it if the Airflow DAG is not fully run, as this will ensure that over a thousand image files will be uploaded to our S3, thus hiking up the price which we will have to pay for using the service. As previously stated, the purpose of the project is to simulate an end-to-end data solution project, with a focus on biomedicine, in the Data Science end of the project. Thanks in advance.
+
 
 For analyzing the contents of the S3, please look at the video provided.
 
