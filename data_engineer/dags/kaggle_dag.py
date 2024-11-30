@@ -22,7 +22,7 @@ default_args = {
 dag = DAG(
     dag_id='etl_kaggle_pipeline',
     default_args=default_args,
-    schedule_interval='@daily',
+    schedule_interval='@monthly',
     catchup=False,
     tags=['kaggle', 'etl']
 )
